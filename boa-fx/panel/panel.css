@@ -110,6 +110,61 @@ form.hoja { display: grid; gap: 16px; }
 .ticket .opciones button { flex: 1 1 auto; padding: 6px 10px; font-size: 16px; }
 .ver-ticket { display: none; }
 
+/* Menú con números en vivo */
+.menu i { margin-left: auto; min-width: 26px; height: 26px; border-radius: 13px; padding: 0 7px; background: #EDE8DC; color: var(--negro); font: 600 15px/26px 'Outfit', sans-serif; text-align: center; }
+.menu .menu-mas { display: none; }
+.menu .extra[data-sec=ventas] { margin-top: 18px; }
+.mas { display: grid; gap: 10px; }
+.mas .btn { display: flex; align-items: center; gap: 14px; min-height: 60px; font-size: 19px; }
+.mas svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Inicio */
+.portada { background: var(--negro); color: #EDE8DC; border-radius: 18px; padding: 30px 32px 22px; margin-bottom: 20px; }
+.portada > p { color: #B9B1A4; }
+.portada h1 { font-size: clamp(40px, 6vw, 68px); margin: 4px 0 18px; text-wrap: balance; }
+.portada input { min-height: 62px; font-size: 20px; color: var(--tinta); border: 0; }
+.atajos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+.atajos button { display: flex; align-items: center; gap: 12px; text-align: left; background: #211F1C; border-radius: 12px; overflow: hidden; line-height: 1.25; }
+.atajos button:hover { background: #33302B; }
+.atajos .foto { width: 74px; height: 74px; flex: none; }
+.atajos button > span:last-child { padding: 8px 12px 8px 0; font-size: 16px; }
+.atajos b { display: block; font-weight: 600; color: #fff; }
+.portada-mas { display: flex; flex-wrap: wrap; gap: 0 26px; margin-top: 14px; }
+.portada-mas button { min-height: 46px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.portada-mas button:hover { color: #fff; }
+.pend { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; text-align: left; background: var(--ambar-suave); color: var(--ambar); border-radius: var(--r); padding: 14px 18px; margin-bottom: 12px; }
+.pend b { font-weight: 600; } .pend small { display: block; font-size: 15px; }
+.pend.fuerte { background: var(--rojo); color: #fff; } .pend.fuerte > .num { font-size: 24px; font-weight: 700; }
+#iniPend:not(:empty) { margin-bottom: 20px; }
+.grande { font-size: 32px; line-height: 1.1; }
+#iniHoy .reng { padding: 12px 0; } #iniHoy .fila { margin-bottom: 8px; }
+.ini-mes { display: grid; gap: 10px; justify-items: start; } .ini-mes .fila { width: 100%; }
+
+/* Cotizar */
+.cab-ac { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.cotizar { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+#cotPasos > h2 { margin: 26px 0 12px; } #cotPasos > h2:first-child { margin-top: 0; }
+.cartas { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.cartas.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ver-ticket.visto { visibility: hidden; }
+.menu-mas svg { stroke-width: 3.5; }
+@media (min-width: 1280px) { .cartas:not(.tres):not(.usos) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.carta, .atajos button { padding: 0; }
+.carta { background: #fff; border: 1.5px solid var(--linea); border-radius: var(--r); overflow: hidden; text-align: left; display: flex; flex-direction: column; }
+.carta:hover { border-color: var(--rojo); }
+.carta.on { border-color: var(--rojo); box-shadow: 0 0 0 1.5px var(--rojo); }
+.carta .foto { width: 100%; aspect-ratio: 1.4; }
+.carta > span:last-child { padding: 10px 12px 14px; line-height: 1.3; }
+.carta b { font-weight: 600; display: block; } .carta small { color: var(--gris); font-size: 14px; }
+.lleva { display: grid; gap: 14px; }
+#cotRes { position: sticky; top: 28px; display: grid; gap: 14px; max-height: calc(100svh - 56px); overflow-y: auto; }
+.cobra > span { font-weight: 500; } .cobra > b { display: block; font-size: 56px; line-height: 1.05; font-weight: 700; } .cobra p { margin-top: 6px; }
+.desglose { border-block: 1px solid var(--linea); padding: 8px 0; } .desglose .fila { padding: 5px 0; }
+details summary { cursor: pointer; font-weight: 500; padding: 8px 0; } details .reng { padding: 8px 0; }
+.usos { grid-template-columns: 1fr 1fr !important; } .usos .carta > span { padding: 16px !important; } .usos b { font-size: 18px; margin-bottom: 4px; }
+.despues { background: var(--fondo); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; } .despues h2 { font-size: 18px; }
+.tnums input { min-height: 44px; padding: 6px 8px; text-align: right; } .tnums td { padding: 5px 4px; } .tnums th { font-size: 14px; padding: 4px; }
+
 /* Ventas y gastos */
 .dia { margin-bottom: 20px; }
 .dia-cab { display: flex; justify-content: space-between; font-weight: 600; padding: 0 4px 8px; }
@@ -195,7 +250,12 @@ dialog::backdrop { background: rgba(12, 11, 10, .6); }
   .barra-fin { margin: 0 0 0 auto; display: flex; }
   .barra-fin > * { padding: 12px 8px; font-size: 15px; }
   .menu { position: fixed; inset: auto 0 0 0; background: var(--negro); grid-template-columns: repeat(5, 1fr); gap: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); z-index: 30; }
-  .menu button { flex-direction: column; justify-content: center; gap: 3px; padding: 6px 0; min-height: 56px; font-size: 13px; }
+  .menu .extra { display: none; } .menu .menu-mas { display: flex; }
+  .menu i { position: absolute; top: 3px; left: calc(50% + 8px); margin: 0; min-width: 22px; height: 22px; line-height: 22px; font-size: 13px; padding: 0 5px; }
+  .portada { margin: -18px -16px 16px; border-radius: 0 0 18px 18px; padding: 18px 16px 12px; }
+  .atajos { grid-template-columns: 1fr 1fr; gap: 8px; } .atajos .foto { width: 54px; height: 64px; } .atajos button { gap: 8px; } .atajos button > span:last-child { font-size: 14px; padding: 6px 6px 6px 0; }
+  .cotizar { display: block; } #cotRes { position: static; max-height: none; margin-top: 20px; scroll-margin-top: 12px; }
+  .menu button { position: relative; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 0; min-height: 56px; font-size: 13px; }
   .cuerpo { margin: 0; padding: 18px 16px calc(160px + env(safe-area-inset-bottom)); }
   h1 { font-size: 34px; }
   .vender { display: block; }
@@ -215,6 +275,7 @@ dialog::backdrop { background: rgba(12, 11, 10, .6); }
   .cat-reng label { flex: 1; width: auto; }
   .cat-gana { flex-basis: 100%; width: auto; order: 5; }
   .graf .viejo { display: none; }
+  .cartas:not(.tres) { grid-template-columns: 1fr 1fr; } .cartas.tres { gap: 8px; } .cartas.tres .carta > span:last-child { padding: 8px 8px 10px; font-size: 15px; }
   .mes b { min-width: 136px; }
   .hoja { padding: 16px; }
 }

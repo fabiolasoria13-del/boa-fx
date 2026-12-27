@@ -94,6 +94,7 @@ function pintaTotales() {
     $('tkDesc').innerHTML = `<span>Descuento</span><b class="num">−${pesos(V.descuento)}</b>`;
   }
   if ($('tkCambio')) $('tkCambio').textContent = !conCuanto ? '' : conCuanto >= c.total ? `Dale ${pesos(conCuanto - c.total)} de cambio` : `Faltan ${pesos(c.total - conCuanto)}`;
+  pintaMenu();
   $('verTicket').hidden = !n;
   $('verTicket').innerHTML = `<span>Ver venta (${n})</span><span class="num">${pesos(c.total)}</span>`;
 }

@@ -3,8 +3,8 @@
 const $ = id => document.getElementById(id);
 const AC = {};              // acciones de los botones: <button data-ac="nombre"> llama a AC.nombre(boton)
 const E = {                 // estado del panel
-  sec: 'vender',
-  productos: [], costos: {}, ventas: [], gastos: [],
+  sec: 'inicio',
+  productos: [], costos: {}, calc: {}, ventas: [], gastos: [],
   listo: { productos: false, costos: false, ventas: false, gastos: false },
   mes: '',                  // mes que se está viendo, 'AAAA-MM'
 };
@@ -98,8 +98,10 @@ function confirmar(titulo, texto, boton) {
 // Sin internet Firestore deja el cambio en el aparato y lo manda después. Por eso no se espera para siempre.
 let conCopiaLocal = false;
 function guardar(promesa) {
-  promesa.catch(e => brindis(porQue(e), true));
+  let ya = false;
+  promesa.then(() => { ya = true; }, e => { ya = true; brindis(porQue(e), true); });
   return Promise.race([promesa.then(() => true), new Promise(r => setTimeout(() => {
+    if (ya) return;
     brindis(conCopiaLocal ? 'No hay internet. Se guardará solo cuando vuelva.' : 'No hay internet. No cierres esta página hasta que vuelva.', true);
     r(true);
   }, navigator.onLine ? 7000 : 300))]).catch(() => false);

@@ -1,17 +1,21 @@
 // Entrar, salir, escuchar los datos y cambiar de sección. Va al final porque usa todo lo demás.
-const PINTA = { vender: pintaVender, ventas: pintaVentas, ganancias: pintaGanancias, catalogo: pintaCatalogo, gastos: pintaGastos };
+const PINTA = { inicio: pintaInicio, cotizar: pintaCotizar, vender: pintaVender, ventas: pintaVentas, ganancias: pintaGanancias, catalogo: pintaCatalogo, gastos: pintaGastos };
 function pinta() { pintaMes(); PINTA[E.sec](); if (E.sec !== 'vender') pintaTotales(); }
 function ir(sec) {
-  E.sec = PINTA[sec] ? sec : 'vender';
+  E.sec = PINTA[sec] ? sec : 'inicio';
   document.querySelectorAll('.sec').forEach(s => { s.hidden = s.id !== 'sec-' + E.sec; });
-  document.querySelectorAll('#menu button').forEach(b => { const on = b.dataset.sec === E.sec; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  document.querySelectorAll('#menu [data-sec]').forEach(b => { const on = b.dataset.sec === E.sec; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  document.querySelector('.menu-mas').classList.toggle('on', ['ventas', 'catalogo', 'gastos'].includes(E.sec));
   history.replaceState(null, '', '#' + E.sec);
   window.scrollTo(0, 0); pinta();
 }
-AC.ir = b => { document.activeElement?.blur(); ir(b.dataset.sec); };
+AC.masSecciones = () => ventana(`<h2>Más</h2><div class="mas">${[...document.querySelectorAll('#menu .extra')].map(b => `<button class="btn" data-ac="ir" data-sec="${b.dataset.sec}">${b.querySelector('svg').outerHTML}${b.querySelector('span').textContent}</button>`).join('')}</div><button class="btn" data-ac="cierra">Cerrar</button>`);
+AC.ir = b => { if ($('dlg').open) $('dlg').close(); document.activeElement?.blur(); ir(b.dataset.sec); };
 
 AC.ayuda = () => ventana(`<h2>Cómo se usa</h2><ol>
+  <li><b>Inicio:</b> escribe o toca lo que vendiste y se abre la venta. También ves cómo va el día.</li>
   <li><b>Vender:</b> toca lo que se llevó el cliente, elige cómo pagó y presiona «Registrar venta».</li>
+  <li><b>Cotizar:</b> elige tamaño y dificultad de un prostético personalizado y te dice cuánto cobrar.</li>
   <li><b>Ventas:</b> aquí queda cada venta por día. Toca una para corregirla, borrarla o mandar el recibo.</li>
   <li><b>Ganancias:</b> cuánto vendiste, cuánto te quedó y cómo vas contra otros meses.</li>
   <li><b>Catálogo:</b> cambia precios, fotos y costos. Lo que cambies se ve en la tienda, menos los costos.</li>
@@ -32,6 +36,7 @@ function escucha() {
   const lista = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
   oye(db.collection('productos'), 'productos', s => { E.productos = lista(s).filter(p => p.name); });
   oye(db.collection('negocio').doc('costos'), 'costos', s => { E.costos = s.data() || {}; });
+  sueltas.push(db.collection('negocio').doc('calculadora').onSnapshot(s => { E.calc = s.data() || {}; pinta(); }, falla('calculadora')));
   oye(db.collection('ventas').where('fecha', '>=', PRIMER_MES + '-01'), 'ventas', s => { E.ventas = lista(s); });
   oye(db.collection('gastos').where('fecha', '>=', PRIMER_MES + '-01'), 'gastos', s => { E.gastos = lista(s); });
 }

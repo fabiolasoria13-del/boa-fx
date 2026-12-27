@@ -54,13 +54,15 @@ let fotos = [], subiendo = false;
 AC.nuevoProducto = () => editor({ cat: catCat || 'Prostéticos' });
 AC.editaProducto = b => { const p = E.productos.find(x => x.id === b.dataset.id); if (p) editor(p); };
 function editor(p) {
+  const clase = p.id ? claseDe(p.id) : p.clase || null;
   fotos = p.images?.length ? [...p.images] : [p.image, p.image && p.imageHover].filter(Boolean);
   ventana(`<form id="fProd" class="dl"><h2>${p.id ? 'Editar producto' : 'Producto nuevo'}</h2>
     <label>Nombre<input id="fNombre" maxlength="90" required value="${esc(p.name || '')}"></label>
     <div class="campo" style="padding:0"><span>Fotos</span><div class="fotos" id="fFotos"></div><label class="btn" style="font-weight:600">Agregar foto<input type="file" id="fFoto" accept="image/*" hidden></label><span class="nota" id="fFotoEst">La primera es la principal. La segunda se ve al pasar el cursor en la tienda.</span></div>
     <label>Tipo<select id="fCat">${CATS.map(([v, t]) => `<option value="${v}" ${v === p.cat ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <div class="par" id="fClase"><label>Tamaño<select id="fTam"><option value="">Sin elegir</option>${TAMANOS.map((x, i) => `<option value="${i}" ${clase && clase[0] === i ? 'selected' : ''}>${x[0]}</option>`).join('')}</select></label><label>Dificultad<select id="fDif"><option value="">Sin elegir</option>${NIVELES.map((x, i) => `<option value="${i}" ${clase && clase[1] === i ? 'selected' : ''}>${x[0]}</option>`).join('')}</select></label><span class="nota" style="grid-column:1/-1">Le sirven a «Cotizar» para comparar. No se ven en la tienda.</span></div>
     <label class="marca"><input type="checkbox" id="fCotiza" ${p.cotiza ? 'checked' : ''}>No tiene precio fijo, se cotiza</label>
-    <div class="par" id="fDinero"><label>Precio de venta<span class="pesos"><input id="fPrecio2" inputmode="decimal" value="${p.price || ''}"></span></label><label>Te cuesta a ti<span class="pesos"><input id="fCosto" inputmode="decimal" value="${p.id ? E.costos[p.id] ?? '' : ''}"></span></label></div>
+    <div class="par" id="fDinero"><label>Precio de venta<span class="pesos"><input id="fPrecio2" inputmode="decimal" value="${p.price || ''}"></span></label><label>Te cuesta a ti<span class="pesos"><input id="fCosto" inputmode="decimal" value="${p.id ? E.costos[p.id] ?? '' : p.costo ?? ''}"></span></label></div>
     <p id="fGana"></p>
     <label>Nota o advertencia (opcional, se ve en la tienda)<textarea id="fNota" rows="2">${esc(p.nota || '')}</textarea></label>
     <label class="marca"><input type="checkbox" id="fDisp" ${p.disponible === false ? '' : 'checked'}>Disponible en la tienda</label>
@@ -69,6 +71,7 @@ function editor(p) {
   pintaFotos();
   const cuenta = () => {
     const cot = $('fCotiza').checked, c = $('fCosto').value.trim();
+    $('fClase').hidden = $('fCat').value !== 'Prostéticos';
     $('fDinero').hidden = cot; $('fGana').innerHTML = cot || c === '' ? '' : textoGana(num($('fPrecio2').value), num(c)) + ' por pieza.';
   };
   cuenta();
@@ -90,6 +93,8 @@ function editor(p) {
     const lote = db.batch();
     lote.set(ref, d, { merge: true });
     if ((E.costos[ref.id] ?? null) !== costo) lote.set(db.collection('negocio').doc('costos'), { [ref.id]: costo == null ? nada : costo }, { merge: true });
+    const t = $('fTam').value, dif = $('fDif').value;
+    if (d.cat === 'Prostéticos' && t !== '' && dif !== '' && (!p.id || String(clase) !== `${t},${dif}`)) lote.set(db.collection('negocio').doc('calculadora'), { clases: { [ref.id]: [+t, +dif] } }, { merge: true });
     if (await guardar(lote.commit())) { $('dlg').close(); brindis(p.id ? 'Producto guardado' : 'Producto agregado a la tienda'); }
     else if ($('fGuardar')) { $('fGuardar').disabled = false; $('fGuardar').textContent = 'Guardar'; }
   };

@@ -38,11 +38,14 @@
   <header class="barra">
     <img src="/logo-nav.png" alt="BOA FX" width="93" height="48">
     <nav class="menu" id="menu" aria-label="Secciones">
-      <button data-ac="ir" data-sec="vender"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 11h10l2.3-8H6.5"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/></svg>Vender</button>
-      <button data-ac="ir" data-sec="ventas"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Ventas</button>
-      <button data-ac="ir" data-sec="ganancias"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg>Ganancias</button>
-      <button data-ac="ir" data-sec="catalogo"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Catálogo</button>
-      <button data-ac="ir" data-sec="gastos"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M7 14.5h4"/></svg>Gastos</button>
+      <button data-ac="ir" data-sec="inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></svg><span>Inicio</span><i hidden></i></button>
+      <button data-ac="ir" data-sec="vender"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 11h10l2.3-8H6.5"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/></svg><span>Vender</span><i hidden></i></button>
+      <button data-ac="ir" data-sec="cotizar"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01"/></svg><span>Cotizar</span><i hidden></i></button>
+      <button data-ac="ir" data-sec="ganancias"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg><span>Ganancias</span><i hidden></i></button>
+      <button class="extra" data-ac="ir" data-sec="ventas"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Ventas</span><i hidden></i></button>
+      <button class="extra" data-ac="ir" data-sec="catalogo"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Catálogo</span><i hidden></i></button>
+      <button class="extra" data-ac="ir" data-sec="gastos"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M7 14.5h4"/></svg><span>Gastos</span><i hidden></i></button>
+      <button class="menu-mas" data-ac="masSecciones"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Más</span></button>
     </nav>
     <div class="barra-fin">
       <button data-ac="ayuda">Ayuda</button>
@@ -53,6 +56,30 @@
 
   <main class="cuerpo">
     <p class="aviso aviso-mal" id="avisoReglas" hidden></p>
+
+    <!-- INICIO -->
+    <section id="sec-inicio" class="sec" hidden>
+      <div class="portada">
+        <p id="iniSaludo"></p>
+        <h1 id="iniTitulo">¿Qué vendiste hoy?</h1>
+        <input type="search" id="iniBusca" placeholder="Escribe el producto" aria-label="¿Qué vendiste?" autocomplete="off">
+        <div class="atajos" id="iniAtajos"></div>
+        <div class="portada-mas">
+          <button data-ac="ir" data-sec="vender">Ver todo el catálogo</button>
+          <button data-ac="ir" data-sec="cotizar">Cotizar un personalizado</button>
+          <button data-ac="ir" data-sec="gastos">Anotar un gasto</button>
+        </div>
+      </div>
+      <div id="iniPend"></div>
+      <div class="dos"><div class="hoja" id="iniHoy"></div><div class="hoja ini-mes" id="iniMes"></div></div>
+    </section>
+
+    <!-- COTIZAR -->
+    <section id="sec-cotizar" class="sec" hidden>
+      <div class="cab"><h1>Cotizar un personalizado</h1><div class="cab-ac"><button class="enlace" data-ac="cotNueva">Empezar de nuevo</button><button class="btn" data-ac="cotNumeros">Ajustar mis números</button></div></div>
+      <div class="cotizar"><div id="cotPasos"></div><aside class="hoja" id="cotRes" aria-label="Precio sugerido"></aside></div>
+      <button class="ver-ticket" id="cotBarra" data-ac="cotVer" hidden></button>
+    </section>
 
     <!-- VENDER -->
     <section id="sec-vender" class="sec vender" hidden>
@@ -133,6 +160,8 @@
 <script src="/panel/vender.js"></script>
 <script src="/panel/reportes.js"></script>
 <script src="/panel/catalogo.js"></script>
+<script src="/panel/cotizar.js"></script>
+<script src="/panel/portada.js"></script>
 <script src="/panel/inicio.js"></script>
 </body>
 </html>
