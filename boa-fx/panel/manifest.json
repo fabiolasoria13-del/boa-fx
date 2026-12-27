@@ -1,0 +1,10 @@
+{
+  "name": "Panel BOA FX",
+  "short_name": "BOA Panel",
+  "start_url": "/panel/",
+  "scope": "/panel/",
+  "display": "standalone",
+  "background_color": "#0C0B0A",
+  "theme_color": "#0C0B0A",
+  "icons": [{ "src": "/panel/icono.png", "sizes": "512x512", "type": "image/png" }]
+}
