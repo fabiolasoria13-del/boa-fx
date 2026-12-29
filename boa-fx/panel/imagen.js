@@ -1,6 +1,6 @@
 // La cotización y el recibo se mandan como imagen. Se dibujan aquí mismo, en el aparato: no se suben a ningún lado.
 const IMG = { an: 1080, m: 64, negro: '#000', marfil: '#EDE8DC', gris: '#B9B0A5', rojo: '#CF0E0A' };
-// Aviso (normas) que acompaña cada cotización y cada recibo. Si ella lo cambia, se guarda en negocio/calculadora.
+// Aviso (normas) que acompaña el recibo de cada venta. Si ella lo cambia, se guarda en negocio/calculadora.
 const AVISO = `⚠️ *Importante, leer y avisar si existe alguna duda* ⚠️
 
 Para entregas personales manejo un tiempo de tolerancia máximo de 15 minutos después de la hora acordada.
@@ -262,7 +262,7 @@ async function hojaNormas() {
   return c;
 }
 const hojas = async l => (await Promise.all(l)).filter(Boolean);
-const imagenCotizacion = () => hojas([hojaCotizacion(), hojaNormas()]);
+const imagenCotizacion = () => hojas([hojaCotizacion()]);      // las políticas solo van con la venta
 const imagenCompra = v => hojas([hojaCompra(v), hojaNormas()]);
 
 // ---- Vista previa y envío ----
@@ -284,8 +284,8 @@ async function muestraImagen(hacer, nombre, titulo) {
     const celular = celu && navigator.canShare?.({ files: archivos() }), urls = paginas.map(p => URL.createObjectURL(p.jpg)), que = titulo.split(' ')[0].toLowerCase();
     ventana(`<h2>${titulo}</h2><div class="previas">${urls.map((u, i) => `<img class="previa" src="${u}" alt="${i ? 'Normas de entrega' : titulo}">`).join('')}</div>
       ${celular ? `<button class="btn btn-rojo btn-grande" data-ac="imgComparte">Mandar al cliente</button><p class="nota">Elige WhatsApp y luego el chat. ${paginas.length > 1 ? 'Se van las dos hojas juntas. ' : ''}Para que llegue con toda la calidad, toca <b>HD</b> arriba antes de enviar.</p>`
-      : `<div class="par">${paginas.map((p, i) => `<button class="btn btn-rojo btn-grande" data-ac="imgCopia" data-n="${i}">${paginas.length > 1 ? `${i + 1}. ` : ''}Copiar ${i ? 'normas' : que}</button>`).join('')}</div><p class="nota" id="imgDice">${paginas.length > 1 ? 'Copia una hoja, pégala en el chat con Cmd + V y luego haz lo mismo con la otra.' : 'Cópiala y pégala en el chat con Cmd + V.'}</p><a class="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener">Abrir WhatsApp</a>`}
-      <div class="par"><button class="btn" data-ac="avisoEdita">Cambiar normas</button><button class="btn" data-ac="imgBaja">Descargar</button></div>
+      : `<div class="${paginas.length > 1 ? 'par' : 'dl'}">${paginas.map((p, i) => `<button class="btn btn-rojo btn-grande" data-ac="imgCopia" data-n="${i}">${paginas.length > 1 ? `${i + 1}. ` : ''}Copiar ${i ? 'normas' : que}</button>`).join('')}</div><p class="nota" id="imgDice">${paginas.length > 1 ? 'Copia una hoja, pégala en el chat con Cmd + V y luego haz lo mismo con la otra.' : 'Cópiala y pégala en el chat con Cmd + V.'}</p><a class="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener">Abrir WhatsApp</a>`}
+      ${nombre.startsWith('compra') ? '<div class="par"><button class="btn" data-ac="avisoEdita">Cambiar normas</button><button class="btn" data-ac="imgBaja">Descargar</button></div>' : '<button class="btn" data-ac="imgBaja">Descargar</button>'}
       <button class="btn" data-ac="cierra">Cerrar</button>`);
     $('dlg').addEventListener('close', () => urls.forEach(u => URL.revokeObjectURL(u)), { once: true });
   } catch (e) { console.error(e); if (turno !== turnoImg) return; if ($('dlg').open) $('dlg').close(); brindis('No se pudo hacer la imagen. Intenta otra vez.', true); }
@@ -296,7 +296,7 @@ AC.imgComparte = async () => {
   catch (e) { if (e.name !== 'AbortError') brindis('No se pudo abrir WhatsApp. Usa «Descargar» y mándala desde tus fotos.', true); }
 };
 AC.avisoEdita = () => {
-  ventana(`<form id="fAviso" class="dl"><h2>Normas para tus clientes</h2><p>Van en la segunda hoja de cada cotización y recibo. El primer renglón sale como título.</p>
+  ventana(`<form id="fAviso" class="dl"><h2>Normas para tus clientes</h2><p>Van en la segunda hoja del recibo de cada venta. El primer renglón sale como título.</p>
     <textarea id="faTxt" rows="13" maxlength="2000" aria-label="Normas">${esc(aviso())}</textarea>
     <button class="btn btn-rojo btn-grande">Guardar normas</button><div class="par"><button type="button" class="btn" data-ac="avisoOriginal">Poner el original</button><button type="button" class="btn" data-ac="avisoVuelve">Cancelar</button></div></form>`);
   $('fAviso').onsubmit = async e => {
