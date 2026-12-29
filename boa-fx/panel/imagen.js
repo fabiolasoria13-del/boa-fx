@@ -1,5 +1,5 @@
 // La cotización y el recibo se mandan como imagen. Se dibujan aquí mismo, en el aparato: no se suben a ningún lado.
-const IMG = { an: 1080, m: 64, negro: '#000', marfil: '#EDE8DC', gris: '#B9B0A5', rojo: '#C41E2E' };
+const IMG = { an: 1080, m: 64, negro: '#000', marfil: '#EDE8DC', gris: '#B9B0A5', rojo: '#CF0E0A' };
 // Aviso (normas) que acompaña cada cotización y cada recibo. Si ella lo cambia, se guarda en negocio/calculadora.
 const AVISO = `⚠️ *Importante, leer y avisar si existe alguna duda* ⚠️
 
@@ -42,6 +42,68 @@ const letras = () => Promise.all([cartel(200), letra(400, 34), letra(500, 38), l
 function cabe(x, texto, ancho, tam) { do { x.font = cartel(tam -= 2); } while (x.measureText(texto).width > ancho && tam > 20); return tam; }
 function derecha(x, texto, px, py) { x.textAlign = 'right'; x.fillText(texto, px, py); x.textAlign = 'left'; }
 function degradado(x, y0, y1, pasos) { const g = x.createLinearGradient(0, y0, 0, y1); pasos.forEach(([p, a]) => g.addColorStop(p, `rgba(0,0,0,${a})`)); return g; }
+// ---- Textura ----
+// La misma foto de textura hace dos cosas: se suma al fondo y «se come» la pintura de títulos, franjas y sellos.
+let textura = null;
+async function cargaTextura() {
+  if (textura) return textura;
+  const img = await cargaImg('/panel/grunge.jpg'); if (!img) return null;
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) p[i + 3] = Math.max(0, Math.min(255, (p[i] - 44) * 3.4));
+  x.putImageData(d, 0, 0);
+  return textura = { img, mordida: c };
+}
+function fondoTextura(x, alto) {
+  if (!textura) return;
+  const { img } = textura, k = Math.max(IMG.an / img.width, alto / img.height);
+  x.save(); x.globalCompositeOperation = 'screen'; x.globalAlpha = .5; x.drawImage(img, (IMG.an - img.width * k) / 2, (alto - img.height * k) / 2, img.width * k, img.height * k); x.restore();
+}
+// Pinta en una capa aparte entre y0 y y1, le quita lo que marca la textura y la pone en la hoja
+function gastado(x, y0, y1, fuerza, pinta) {
+  y0 = Math.floor(y0); const c = document.createElement('canvas'); c.width = IMG.an * DOBLE; c.height = Math.ceil(y1 - y0) * DOBLE;
+  const l = c.getContext('2d'); l.scale(DOBLE, DOBLE); l.translate(0, -y0); l.save(); pinta(l); l.restore();
+  if (textura) { l.globalCompositeOperation = 'destination-out'; l.globalAlpha = fuerza; const t = textura.mordida, k = IMG.an / t.height * 1.02; l.save(); l.translate(IMG.an, y0 - 40); l.rotate(Math.PI / 2); for (let i = 0; i < (y1 - y0 + 40) / (t.width * k); i++) l.drawImage(t, i * t.width * k, 0, t.width * k, t.height * k); l.restore(); }
+  x.drawImage(c, 0, y0, IMG.an, c.height / DOBLE);
+}
+// Título de cartel, inclinado y gastado
+const GIRO = -.045;
+function titular(x, texto, tam, y) {
+  gastado(x, y - tam, y + 80, .85, l => { l.translate(IMG.m - 4, y); l.rotate(GIRO); l.fillStyle = IMG.marfil; l.font = cartel(tam); l.fillText(texto, 0, 0); });
+}
+// Etiqueta: letras sobre una pincelada corta
+function etiqueta(x, texto, px, y, tam, color = IMG.rojo, ink = '#fff') {
+  x.font = cartel(tam); const w = x.measureText(texto).width + tam * .9, h = tam * 1.12;
+  gastado(x, y - h - 60, y + 90, .6, l => {
+    l.translate(px, y); l.rotate(GIRO); l.fillStyle = color; let s = texto.length * 97 + 7; const azar = () => (s = s * 16807 % 2147483647) / 2147483647;
+    l.beginPath(); l.moveTo(0, -h);
+    for (let i = 0; i <= w; i += 12) l.lineTo(i, -h + (azar() - .5) * 6);
+    for (let i = 0; i <= h; i += 5) l.lineTo(w + azar() * 26 - 4, -h + i);
+    for (let i = w; i >= 0; i -= 12) l.lineTo(i, (azar() - .5) * 6);
+    for (let i = h; i >= 0; i -= 5) l.lineTo(-azar() * 20, i - h);
+    l.fill();
+  });
+  x.save(); x.translate(px, y); x.rotate(GIRO); x.fillStyle = ink; x.font = cartel(tam); x.fillText(texto, tam * .42, -h / 2 + tam * .36); x.restore();
+  return w;
+}
+// Sello de tinta
+function sello(x, lineas, cx, cy, tam) {
+  x.font = cartel(tam); const w = Math.max(...lineas.map(t => x.measureText(t).width)) + tam * .7, h = lineas.length * tam * .86 + tam * .42;
+  // Fondo oscuro para que se lea encima de la foto
+  x.save(); x.translate(cx, cy); x.rotate(-.2); x.fillStyle = 'rgba(0,0,0,.72)'; x.fillRect(-w / 2, -h / 2, w, h); x.restore();
+  gastado(x, cy - w / 2 - 40, cy + w / 2 + 40, .8, l => {
+    l.translate(cx, cy); l.rotate(-.2); l.strokeStyle = l.fillStyle = '#FF2A1E'; l.lineWidth = tam * .085; l.strokeRect(-w / 2, -h / 2, w, h); l.lineWidth = tam * .025; l.strokeRect(-w / 2 + tam * .11, -h / 2 + tam * .11, w - tam * .22, h - tam * .22);
+    l.textAlign = 'center'; l.font = cartel(tam); lineas.forEach((t, i) => l.fillText(t, 0, -h / 2 + tam * .21 + (i + .5) * tam * .86 + tam * .36));
+  });
+}
+// Raya de brocha seca para separar renglones
+function raya(x, y, n) {
+  let s = n * 131 + 17; const azar = () => (s = s * 16807 % 2147483647) / 2147483647, { m, an } = IMG;
+  x.fillStyle = 'rgba(237,232,220,.42)'; x.beginPath(); x.moveTo(m, y);
+  for (let i = m; i <= an - m; i += 14) x.lineTo(i, y - .6 - azar() * 1.8);
+  for (let i = an - m; i >= m; i -= 14) x.lineTo(i, y + .4 + azar() * 1.8);
+  x.fill();
+}
 // Franja de pintura, como el FX del logo: orillas disparejas, siempre iguales
 function brochazo(x, y, alto, color) {
   let s = 11; const azar = () => (s = s * 16807 % 2147483647) / 2147483647, an = IMG.an;
@@ -53,7 +115,7 @@ function brochazo(x, y, alto, color) {
   x.globalAlpha = 1;
 }
 function franja(x, y, alto, f) {
-  const claro = f.color === 'marfil', { m, an } = IMG; brochazo(x, y, alto, claro ? IMG.marfil : IMG.rojo);
+  const claro = f.color === 'marfil', { m, an } = IMG; gastado(x, y - 40, y + alto + 40, .5, l => brochazo(l, y, alto, claro ? IMG.marfil : IMG.rojo));
   const ink = claro ? '#000' : '#fff', med = y + alto / 2;
   x.fillStyle = ink; x.font = cartel(82); x.fillText(f.et, m, med + (f.sub ? 8 : 29)); let ancho = x.measureText(f.et).width;
   if (f.sub) { x.font = letra(500, 32); x.fillText(f.sub, m, med + 54); ancho = Math.max(ancho, x.measureText(f.sub).width); }
@@ -65,7 +127,7 @@ function pareja(x, y, l) {
   l.forEach((f, i) => {
     const px = m + i * w + (i ? 36 : 0);
     if (i) { x.fillStyle = 'rgba(237,232,220,.28)'; x.fillRect(m + w, y + 8, 2, 150); }
-    x.fillStyle = gris; x.font = letra(500, 32); x.fillText(f.et, px, y + 34);
+    x.fillStyle = '#FF5B50'; x.font = cartel(42); x.fillText(f.et.toUpperCase(), px, y + 36);
     x.fillStyle = marfil; const t = cabe(x, f.valor, w - 50, 102); x.fillText(f.valor, px, y + 50 + t * .7);
     if (f.sub) { x.fillStyle = gris; x.font = letra(400, 26); x.fillText(renglones(x, f.sub, w - 44)[0], px, y + 160); }
   });
@@ -87,19 +149,20 @@ function fotoFondo(x, foto, dx, dy, ancho, fin) {
   x.fillStyle = degradado(x, fin - 520, fin, [[0, 0], [.45, .5], [.8, .92], [1, 1]]); x.fillRect(0, fin - 520, an, 521);
   x.fillStyle = negro; x.fillRect(0, fin, an, TOPE);
 }
+const todasLetras = () => Promise.all([letras(), cargaTextura()]);
 
 async function hojaCotizacion() {
-  await letras();
-  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-cotizacion.jpg'), cargaImg('/panel/logo-grande.png')]);
+  await todasLetras();
+  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-cotizacion.jpg'), cargaImg('/panel/logo-estudio.png')]);
   const r = cotiza(C), { m, an, marfil, gris } = IMG, util = an - m * 2, alto = 1350, [c, x] = hojaNueva(alto), ant = parteDe(r.total, antCot());
   x.font = letra(600, 56); const que = renglones(x, C.que.trim() || 'Prostético personalizado', util);
   const datos = [cuantos(C.n, 'pieza', 'piezas'), C.med.l && C.med.a && `${C.med.l} × ${C.med.a} cm`, C.pintado && 'pintura', C.medida && 'molde a tu medida', C.maq && 'maquillaje y aplicación', C.urgente && 'entrega urgente'].filter(Boolean).join('  ·  ');
   x.font = letra(400, 34); const dat = renglones(x, datos, util);
   // De abajo hacia arriba: lo que lleve más texto sube sobre la foto
-  const yPar = alto - 280, yFr = yPar - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 78;
-  fotoFondo(x, foto, 0, -70, an, yTit + 90);
+  const yPar = alto - 280, yFr = yPar - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74;
+  fotoFondo(x, foto, 0, -70, an, yTit + 90); fondoTextura(x, alto);
   marca(x, logo);
-  x.fillStyle = marfil; x.font = cartel(tam); x.fillText('COTIZACIÓN', m - 6, yTit);
+  titular(x, 'COTIZACIÓN', tam, yTit);
   x.fillStyle = '#fff'; x.font = letra(600, 56); que.forEach((t, i) => x.fillText(t, m, yQue + i * 62));
   x.fillStyle = gris; x.font = letra(400, 34); dat.forEach((t, i) => x.fillText(t, m, yDat + i * 44));
   franja(x, yFr, 200, { et: C.fijo ? 'TOTAL' : 'TOTAL ESTIMADO', sub: C.fijo ? fechaLarga(hoy()) : 'Se confirma antes de empezar', valor: pesos(r.total) });
@@ -109,36 +172,44 @@ async function hojaCotizacion() {
 }
 
 async function hojaCompra(v) {
-  await letras();
+  await todasLetras();
   const url = i => { const p = E.productos.find(p => p.id === i.pid), u = p && ((p.images && p.images[0]) || p.image); return !u ? '' : u.startsWith('imagenes/') ? '/' + u.replace(/\.(png|jpe?g)$/i, '.webp') : u.replace('/image/upload/v', '/image/upload/f_jpg,q_auto:best,w_300/v'); };
   const { m, an, marfil, gris } = IMG, util = an - m * 2, k = cuentas(v), ab = abonosDe(v), x0 = lapiz;
   let filas = [...(v.items || []).map(i => ({ nombre: `${i.cant > 1 ? i.cant + ' × ' : ''}${corto(nombreItem(i))}`, monto: i.precio * i.cant, img: url(i) })), ...(v.extras || []).map(e => ({ nombre: e.nombre, monto: e.monto }))];
   const cola = [...(v.descuento ? [{ nombre: 'Descuento', monto: -v.descuento, suave: true }] : []), ...(ab.length > 1 ? ab.map((a, n) => ({ nombre: `${nombreAbono(n, k.resta, ab.length)}, ${fechaLarga(a.fecha).replace(/ de \d+$/, '')}, ${(PAGOS[a.pago] || a.pago).toLowerCase()}`, monto: a.monto, suave: true })) : [])];
   const mide = f => { x0.font = letra(600, 40); const av = x0.measureText(pesos(f.monto)).width; x0.font = letra(500, 38); f.l = renglones(x0, f.nombre, util - (f.img ? 122 : 0) - av - 36).slice(0, 2); f.alto = Math.max(f.img ? 118 : 78, f.l.length * 46 + 30); return f; };
-  const titulo = k.resta ? 'PEDIDO APARTADO' : 'GRACIAS POR TU COMPRA', tam = cabe(x0, titulo, util + 6, 300);
+  let titulo = k.resta ? 'APARTADO' : 'GRACIAS', tam = cabe(x0, titulo, util + 6, 380), grande = true;
   const info = [[fechaLarga(v.fecha), v.cliente].filter(Boolean).join('  ·  '), entregaDe(v) && [entregaDe(v), v.lugar].filter(Boolean).join(': ')].filter(Boolean);
   x0.font = letra(400, 34); const inf = info.flatMap(t => renglones(x0, t, util));
-  const conPareja = ab.length > 0, abajo = 90 + 200 + 24 + (conPareja ? 188 : 0) + 26, minimo = 480 + inf.length * 46 + 26;
+  const conPareja = ab.length > 0, abajo = 90 + 200 + 24 + (conPareja ? 188 : 0) + 26, corta = 480 + inf.length * 46 + 26;
+  let minimo = 430 + tam * .72 + inf.length * 46 + 90;
   [...filas, ...cola].forEach(mide);
   const suma = () => [...filas, ...cola].reduce((s, f) => s + f.alto, 0);
+  // Con muchos productos el título se hace de un solo renglón
+  if (minimo + suma() + abajo > TOPE) { grande = false; titulo = k.resta ? 'PEDIDO APARTADO' : 'GRACIAS POR TU COMPRA'; tam = cabe(x0, titulo, util + 6, 300); minimo = corta; }
   // Una compra enorme no puede hacer la hoja infinita: lo que no cabe se junta en un renglón
   if (minimo + suma() + abajo > TOPE) {
     const fuera = []; while (filas.length > 1 && minimo + suma() + 78 + abajo > TOPE) fuera.unshift(filas.pop());
     filas.push(mide({ nombre: `Y ${cuantos(fuera.length, 'producto más', 'productos más')}`, monto: red(fuera.reduce((s, f) => s + f.monto, 0)) }));
   }
-  const [foto, logo, ...minis] = await Promise.all([cargaImg('/panel/poster-compra.jpg'), cargaImg('/panel/logo-grande.png'), ...filas.map(f => f.img ? cargaImg(f.img, true) : null)]);
-  const arriba = Math.max(minimo, Math.min(minimo + 300, TOPE - suma() - abajo));      // si hay lugar, que se le vea la cara
+  const [foto, logo, ...minis] = await Promise.all([cargaImg('/panel/poster-compra.jpg'), cargaImg('/panel/logo-estudio.png'), ...filas.map(f => f.img ? cargaImg(f.img, true) : null)]);
+  const arriba = Math.max(minimo, Math.min(minimo + (grande ? 200 : 120), TOPE - suma() - abajo));      // si hay lugar, que se le vea la cara
   const alto = Math.max(1350, Math.ceil(arriba + suma() + abajo)), [c, x] = hojaNueva(alto);
-  const yFr = alto - 90 - 212, yPar = yFr - 40 - 160, yFil = (conPareja ? yPar : yFr) - 34 - suma(), yInf = yFil - 34 - (inf.length - 1) * 46, yTit = yInf - 62;
-  const ancho = Math.min(1080, Math.max(900, yTit * 1.25)); fotoFondo(x, foto, an - ancho + 40, yTit > 620 ? 10 : -40, ancho, yTit + 70);
+  const yFr = alto - 90 - 212, yPar = yFr - 40 - 160, yFil = (conPareja ? yPar : yFr) - 34 - suma(), yInf = yFil - 34 - (inf.length - 1) * 46, yTit = yInf - (grande && !k.resta ? 142 : 66);
+  const ancho = Math.min(1080, Math.max(900, yTit * 1.25)); fotoFondo(x, foto, an - ancho + 40, yTit > 620 ? 10 : -40, ancho, yTit + 70); fondoTextura(x, alto);
   marca(x, logo);
-  x.fillStyle = marfil; x.font = cartel(tam); x.fillText(titulo, m - 4, yTit);
+  titular(x, titulo, tam, yTit);
+  if (grande) {
+    if (k.resta) etiqueta(x, 'TU PEDIDO ESTÁ', m, yTit - tam * .72 - 8, 78); else { x.font = cartel(78); etiqueta(x, 'POR TU COMPRA', an - m - x.measureText('POR TU COMPRA').width - 70, yTit + 52, 78); }
+    if (yTit - tam * .72 > 465) sello(x, k.resta ? ['ANTICIPO', 'RECIBIDO'] : ['PAGADO'], k.resta ? 232 : 236, k.resta ? 372 : Math.min(400, yTit - tam * .72 - 118), k.resta ? 76 : 104);
+  }
   x.fillStyle = '#D9D2C7'; x.font = letra(400, 34); inf.forEach((t, i) => x.fillText(t, m, yInf + i * 46));
   let y = yFil;
   [...filas, ...cola].forEach((f, n) => {
     const mini = minis[n], izq = mini ? 122 : 0;
-    x.fillStyle = 'rgba(237,232,220,.2)'; x.fillRect(m, y, util, 1.5);
-    if (mini) { const q = Math.min(mini.width, mini.height); x.save(); x.beginPath(); x.roundRect ? x.roundRect(m, y + 10, 98, 98, 10) : x.rect(m, y + 10, 98, 98); x.clip(); x.drawImage(mini, (mini.width - q) / 2, (mini.height - q) / 2, q, q, m, y + 10, 98, 98); x.restore(); }
+    raya(x, y, n + 1);
+    // Foto como polaroid, un poco chueca
+    if (mini) { const q = Math.min(mini.width, mini.height); x.save(); x.translate(m + 50, y + f.alto / 2); x.rotate(n % 2 ? .055 : -.06); x.fillStyle = marfil; x.fillRect(-46, -50, 92, 102); x.drawImage(mini, (mini.width - q) / 2, (mini.height - q) / 2, q, q, -40, -44, 80, 80); x.restore(); }
     const y0 = y + f.alto / 2 - (f.l.length - 1) * 23 + 13;
     x.fillStyle = f.suave ? gris : marfil; x.font = letra(500, 38); f.l.forEach((t, i) => x.fillText(t, m + izq, y0 + i * 46));
     x.font = letra(600, 40); if (!f.suave) x.fillStyle = '#fff'; derecha(x, pesos(f.monto), an - m, y0);
@@ -155,27 +226,28 @@ const TEMAS = [[/tolerancia/i, 'Puntualidad'], [/me retirar|no llegas/i, 'Si no 
 async function hojaNormas() {
   const parr = aviso().replace(/[*_~]|\p{Extended_Pictographic}|\uFE0F/gu, '').split(/\n+/).map(t => t.trim()).filter(Boolean);
   if (!parr.length) return null;
-  await letras();
-  const [fx, logo] = await Promise.all([cargaImg('/panel/fx.png'), cargaImg('/panel/logo-grande.png')]), { m, an, marfil } = IMG, util = an - m * 2, x0 = lapiz;
+  await todasLetras();
+  const [fx, logo] = await Promise.all([cargaImg('/panel/fx.png'), cargaImg('/panel/logo-estudio.png')]), { m, an, marfil } = IMG, util = an - m * 2, x0 = lapiz;
   const [grande, ...resto] = parr[0].split(/,\s*/), sub = bonito(resto.join(', ')), cierre = parr.length > 2 && /^gracias/i.test(parr[parr.length - 1]) ? parr.pop() : '';
   const tam = cabe(x0, grande.toUpperCase(), util + 6, 320);
   x0.font = letra(500, 40); const subs = sub ? renglones(x0, sub, util) : [];
-  let px = 40, bloques, alto, fin; const yTit = 278 + tam * .72;
+  let px = 40, bloques, alto, fin; const yTit = 300 + tam * .72;
   do {      // si el texto es largo, la letra baja un poco antes de crecer la hoja
     px--; x0.font = letra(400, px);
     bloques = parr.slice(1).map(t => ({ tema: (TEMAS.find(([re]) => re.test(t)) || [])[1], l: renglones(x0, t, util) }));
-    bloques.forEach(b => { b.alto = (b.tema ? 56 : 0) + b.l.length * px * 1.36 + 34; });
+    bloques.forEach(b => { b.alto = (b.tema ? 66 : 0) + b.l.length * px * 1.36 + 42; });
     fin = yTit + 24 + subs.length * 52 + 40 + bloques.reduce((s, b) => s + b.alto, 0); alto = fin + (cierre ? 130 : 0) + 90;
   } while (alto > 1350 && px > 31);
   alto = Math.max(1350, Math.ceil(alto));
   const [c, x] = hojaNueva(alto), aire = Math.min(26, (alto - (fin + (cierre ? 130 : 0) + 90)) / Math.max(1, bloques.length));
-  if (fx) { x.globalAlpha = .34; x.drawImage(fx, 330, -70, 1000, 1000 * fx.height / fx.width); x.globalAlpha = 1; x.fillStyle = degradado(x, 120, 860, [[0, 0], [1, 1]]); x.fillRect(0, 120, an, 741); }
+  if (fx) { x.globalAlpha = .42; x.drawImage(fx, 300, 40, 1000, 1000 * fx.height / fx.width); x.globalAlpha = 1; x.fillStyle = degradado(x, 160, 1000, [[0, 0], [1, 1]]); x.fillRect(0, 160, an, 841); x.fillStyle = '#000'; x.fillRect(0, 1000, an, TOPE); }
+  fondoTextura(x, alto);
   marca(x, logo);
-  x.fillStyle = marfil; x.font = cartel(tam); x.fillText(grande.toUpperCase(), m - 4, yTit);
+  titular(x, grande.toUpperCase(), tam, yTit);
   let y = yTit + 24; x.fillStyle = '#fff'; x.font = letra(500, 40); subs.forEach(t => { y += 48; x.fillText(t, m, y); }); y += 40;
   bloques.forEach(b => {
-    if (b.tema) { x.fillStyle = '#FF5A55'; x.font = cartel(52); x.fillText(b.tema.toUpperCase(), m, y + 46); y += 56; }
-    x.fillStyle = '#EDE8DC'; x.font = letra(400, px); b.l.forEach(t => { y += px * 1.36; x.fillText(t, m, y); }); y += 34 + aire;
+    if (b.tema) { etiqueta(x, b.tema.toUpperCase(), m, y + 58, 46); y += 66; }
+    x.fillStyle = '#EDE8DC'; x.font = letra(400, px); b.l.forEach(t => { y += px * 1.36; x.fillText(t, m, y); }); y += 42 + aire;
   });
   if (cierre) { x.fillStyle = marfil; const t = cabe(x, cierre.replace(/\.$/, '').toUpperCase(), util, 74); x.fillText(cierre.replace(/\.$/, '').toUpperCase(), m, alto - 128 + (74 - t) / 3); }
   pie(x, alto);
@@ -187,7 +259,7 @@ const imagenCompra = v => hojas([hojaCompra(v), hojaNormas()]);
 
 // ---- Vista previa y envío ----
 let lista = null;      // { paginas: [{ jpg, png, nombre }] } ya hechas: el celular solo deja compartir en el momento del toque
-const aBlob = (c, tipo) => new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error('imagen')), tipo, .95));
+const aBlob = (c, tipo) => new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error('imagen')), tipo, .9));
 let turnoImg = 0, otraVez = null;
 async function muestraImagen(hacer, nombre, titulo) {
   const turno = ++turnoImg;
