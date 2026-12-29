@@ -83,7 +83,7 @@ const FICHAS = {
 // ---- Estimar por parecido, antes de que exista el molde ----
 // Salen de comparar los precios de esas 44 piezas: al doble de área el precio sube 1.7 veces (2^.79) y cada nivel de detalle suma 19%.
 // Escondiendo cada pieza y adivinando su precio con las más parecidas, el error típico fue 21% con una, 18% con dos y 15% con tres.
-const APRENDE = { area: .79, detalle: 1.19, error: [.21, .21, .18, .15], horasArea: .65, horasDetalle: 1.6 };
+const APRENDE = { area: .79, detalle: 1.19, error: [.21, .21, .18, .15], horasArea: 1, horasDetalle: 1.45 };
 const TAMS = [[-1, 'Más chica', .8], [0, 'Igual', 1], [1, 'Más grande', 1.25], [2, 'Mucho más grande', 1.5]];
 const DETS = [[-1, 'Más sencilla'], [0, 'Igual'], [1, 'Más detalle'], [2, 'Mucho más detalle']];
 const refsDe = c => (c.refs || []).map(id => E.productos.find(p => p.id === id)).filter(Boolean);
@@ -104,16 +104,19 @@ const BASE = [[135, 200, 250], [290, 333, 440], [450, 570, 650], [1150, 1750, 25
 // Números de arranque. Los de verdad los pone ella en «Ajustar mis números».
 const NUMEROS = {
   hora: 120, urgente: 25, medida: 900, pintado: PINTADO,
-  horas: [[1.5, 2.5, 4], [3, 5, 8], [5, 8, 12], [10, 16, 26], [14, 22, 34]],   // esculpir y hacer molde
+  // Esculpir y hacer el molde, con los tiempos que dio Fabiola: herida 45 min; nariz 2 h 40; rostro de 3 a 5 días de 4 a 6 h, más hora y media de molde.
+  // Grande y Pecho están calculados a partir de esos.
+  horas: [[.75, 1, 1.5], [2, 2.75, 4], [5, 7, 10], [13.5, 21.5, 31.5], [18, 28, 40]],
 };
 // Lo que paga por cada material y lo que trae. Pesos de Smooth-On: kit de prueba 2 lb (907 g), Slacker 1 lb (454 g).
+const HORAS_VIEJAS = [[1.5, 2.5, 4], [3, 5, 8], [5, 8, 12], [10, 16, 26], [14, 22, 34]];   // supuestas; si quedaron guardadas sin cambiarlas, no cuentan
 const MATERIALES = { ucPrecio: 830, ucKilos: 22.5, msPrecio: 859.74, msGramos: 907, dsPrecio: 897.95, dsGramos: 907, slPrecio: 478, slGramos: 454,
   slacker: 100, otros: 0, merma: 15 };   // slacker: partes por cada 100 de A + 100 de B; otros: encapsulado, pigmento, desmoldante
 const nums = () => {
   const c = E.calc || {}, k = {};
   ['hora', 'urgente', 'medida', 'pintado'].forEach(x => { k[x] = c[x] ?? NUMEROS[x]; });
   Object.keys(MATERIALES).forEach(x => { k[x] = c['mat_' + x] ?? MATERIALES[x]; });
-  k.horas = NUMEROS.horas.map((h, i) => c['horas' + i] ?? h);
+  k.horas = NUMEROS.horas.map((h, i) => { const g = c['horas' + i]; return g && String(g) !== String(HORAS_VIEJAS[i]) ? g : h; });
   return k;
 };
 
@@ -153,6 +156,7 @@ const NOMBRE_MOLDE = c => ({ ultracal: c.forma === 'forma' ? 'Ultracal, dos part
 const tipoMolde = (c, k) => c.molde || recomienda(c, k)[0];
 // Precio del gramo ya mezclado: A + B + Slacker
 const gramoMezcla = k => (200 * k.dsPrecio / k.dsGramos + k.slacker * k.slPrecio / k.slGramos) / (200 + k.slacker);
+const duracion = h => [Math.floor(h) && `${Math.floor(h)} h`, h % 1 && `${Math.round(h % 1 * 60)} min`].filter(Boolean).join(' ');
 const peso = g => g >= 1000 ? `${red(Math.round(g / 100) / 10)} kg` : `${Math.round(g)} g`;
 const claseDe = id => (E.calc.clases || {})[id] || CLASES[id] || null;
 
@@ -176,7 +180,7 @@ const maquillaje = () => E.productos.find(p => p.cat === 'Servicios' && /maquill
 
 const redondo = n => Math.ceil(red(n) / 10) * 10;
 function cotiza(c) {
-  const k = nums(), rs = refsDe(c), v2 = veces(c) ** 2, horas = Math.round((rs.length ? media(rs.map(p => { const x = claseDe(p.id); return k.horas[x[0]][x[1]]; })) * v2 ** APRENDE.horasArea * APRENDE.horasDetalle ** c.det : k.horas[c.t][c.d]) * 2) / 2 || .5, tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k), molde = elMolde.costo;
+  const k = nums(), rs = refsDe(c), v2 = veces(c) ** 2, horas = Math.round((rs.length ? media(rs.map(p => { const x = claseDe(p.id); return k.horas[x[0]][x[1]]; })) * v2 ** APRENDE.horasArea * APRENDE.horasDetalle ** c.det : k.horas[c.t][c.d]) * 4) / 4 || .25, tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k), molde = elMolde.costo;
   const porGramo = gramoMezcla(k) * (1 + k.merma / 100), normal = silGramos(c, true);
   // Si ya la pesó manda eso; si no, el agua que le cabe al molde; si no, las medidas
   const gramos = Math.round(c.g || (c.agua ? c.agua * DENS.ds : silGramos(c))), silicon = red(gramos * porGramo + k.otros);
@@ -188,7 +192,7 @@ function cotiza(c) {
   // En serie paga su parte del diseño, pero nunca menos de lo que se gasta en material para hacérsela
   const paga = serie ? Math.min(diseno, Math.max(diseno * c.n / tot, molde + silicon * c.n - pieza * c.n)) : diseno;
   const filas = [[cuantos(c.n, 'pieza', 'piezas'), pieza * c.n],
-    [serie ? 'Su parte del diseño y molde' : `Esculpir y hacer el molde (${horas} h)`, paga]];
+    [serie ? 'Su parte del diseño y molde' : `Esculpir y hacer el molde (${duracion(horas)})`, paga]];
   // Todavía no existe el molde: se cobra la mitad del error típico como colchón
   const margen = c.fijo ? 0 : APRENDE.error[rs.length], sinMargen = filas.reduce((x, f) => x + f[1], 0);
   if (margen) filas.push([`Imprevistos (${Math.round(margen * 50)}%)`, sinMargen * margen / 2]);
