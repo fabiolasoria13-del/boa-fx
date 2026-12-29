@@ -167,7 +167,7 @@ function pintaPrecio() {
       ${serie && r.ventas > r.tot - C.n ? '<p class="peor">Son más de las que crees vender: no te conviene. Cóbrala como pieza única.</p>' : ''}</div>
     <p class="nota">${serie ? 'Si fuera pieza única' : 'Si la fueras a vender más veces'}, a este cliente le cobrarías ${pesos(comoOtra)}.</p>
     <button class="btn btn-rojo btn-grande" data-ac="cotVende">Pasar a una venta</button>
-    <button class="btn" data-ac="cotManda">Mandar cotización por WhatsApp</button>
+    <button class="btn" data-ac="cotManda">Mandar cotización al cliente</button>
     ${serie ? '<button class="btn" data-ac="cotCatalogo">Agregar el modelo al catálogo</button>' : ''}
     ${l.length ? `<details ${abierto ? 'open' : ''}><summary>Piezas parecidas de tu catálogo</summary>${l.sort((a, b) => a.price - b.price).map(p => `<div class="reng">${foto(p)}<span class="reng-tx">${esc(bonito(p.name))}</span><span class="reng-num num">${pesos(p.price)}</span></div>`).join('')}</details>` : ''}`;
 }
@@ -190,13 +190,6 @@ AC.cotVende = () => {
   V.items.push({ pid: p ? p.id : 'personalizado', nombre: 'PROSTÉTICO PERSONALIZADO', cat: 'Servicios', precio: r.total, cant: 1, costo: r.material, pintado: false });
   V.nota = [V.nota, cotTexto()].filter(Boolean).join('. ').slice(0, 200);
   C = cotVacia(); guardaBorrador(); ir('vender'); $('ticket').classList.add('abierto');
-};
-AC.cotManda = () => {
-  const r = cotiza(C);
-  const t = ['*BOA FX*', 'Cotización de prostético personalizado', '', ...(C.que.trim() ? [C.que.trim()] : []),
-    `• Tamaño: ${TAMANOS[C.t][0].toLowerCase()}`, `• ${bonito(cuantos(C.n, 'pieza', 'piezas'))}${C.pintado ? ', con pintura' : ''}`,
-    ...(C.medida ? ['• Hecho a tu medida'] : []), ...(C.maq ? ['• Incluye maquillaje y aplicación'] : []), ...(C.urgente ? ['• Entrega urgente'] : []), '', `*Total: ${pesos(r.total)}*`].join('\n');
-  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
 };
 
 // ---- Sus números ----

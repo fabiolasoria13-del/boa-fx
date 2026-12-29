@@ -33,7 +33,7 @@ AC.verVenta = b => {
     <div class="total"><span>Total</span><b>${pesos(c.total)}</b></div>
     <p>${c.faltan.length ? 'Falta poner el costo de algún producto para saber cuánto ganaste.' : `Ganaste <b class="num">${pesos(c.gana)}</b> en esta venta.`}</p>
     <p class="nota">${esc(['Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
-    <button class="btn" data-ac="recibo" data-id="${esc(v.id)}">Mandar recibo por WhatsApp</button>
+    <button class="btn" data-ac="recibo" data-id="${esc(v.id)}">Mandar recibo al cliente</button>
     <div class="par"><button class="btn" data-ac="corrige" data-id="${esc(v.id)}">Corregir</button><button class="btn btn-peligro" data-ac="borraVenta" data-id="${esc(v.id)}">Borrar</button></div>
     <button class="btn" data-ac="cierra">Cerrar</button>`);
 };
