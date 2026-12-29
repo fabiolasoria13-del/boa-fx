@@ -168,7 +168,7 @@ async function hojaCotizacion() {
   const [foto, logo] = await Promise.all([cargaImg('/panel/poster-cotizacion.jpg'), cargaImg('/panel/logo-estudio.png')]);
   const r = cotiza(C), { m, an, marfil, gris } = IMG, util = an - m * 2, alto = TOPE, [c, x] = hojaNueva(alto), ant = parteDe(r.total, antCot());
   x.font = letra(600, 56); const que = renglones(x, C.que.trim() || 'Prostético personalizado', util);
-  const datos = [cuantos(C.n, 'pieza', 'piezas'), C.med.l && C.med.a && `${C.med.l} × ${C.med.a} cm`, C.pintado && 'pintura', C.medida && 'molde a tu medida', C.maq && 'maquillaje y aplicación', C.urgente && 'entrega urgente'].filter(Boolean).join('  ·  ');
+  const datos = [cuantos(C.n, 'pieza', 'piezas'), C.med.l && C.med.a && `${C.med.l} × ${C.med.a} cm`, C.pintado && (C.n > 1 ? 'pre-pigmentadas' : 'pre-pigmentada'), C.medida && 'molde a tu medida', C.maq && 'maquillaje y aplicación', C.urgente && 'entrega urgente'].filter(Boolean).join('  ·  ');
   x.font = letra(400, 34); const dat = renglones(x, datos, util);
   // De abajo hacia arriba: lo que lleve más texto sube la foto
   const yVal = alto - 178, yAnt = yVal - 196, yPre = yAnt - 206, yFr = yPre - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74, techo = yTit - tam * .72;

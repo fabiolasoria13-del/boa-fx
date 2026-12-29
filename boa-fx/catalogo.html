@@ -1530,7 +1530,7 @@ function openModal(p) {
         <label class="prepaint-option">
           <input type="checkbox" id="prepaintCheck">
           <span class="prepaint-text">
-            <strong>Pre-pintado +$50 MXN</strong>
+            <strong>Pre-pigmentado +$50 MXN</strong>
             Pregunta disponibilidad de colores por WhatsApp
             <small>Aplica solo en prostéticos</small>
           </span>
@@ -1550,7 +1550,7 @@ function openModal(p) {
     document.getElementById('modalAddBtn').addEventListener('click', function() {
       const prepaint = isProsthetico && document.getElementById('prepaintCheck')?.checked;
       const productToAdd = prepaint
-        ? { ...p, name: p.name + ' + Pre-pintado', price: p.price + 50 }
+        ? { ...p, name: p.name + ' + Pre-pigmentado', price: p.price + 50 }
         : p;
       addToCart(productToAdd, null);
       this.classList.add('added');

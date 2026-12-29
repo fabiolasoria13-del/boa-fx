@@ -196,7 +196,7 @@ function calcula(c) {
   // Todavía no existe el molde: se cobra la mitad del error típico como colchón
   const margen = c.fijo ? 0 : APRENDE.error[rs.length], sinMargen = filas.reduce((x, f) => x + f[1], 0);
   if (margen) filas.push([`Imprevistos (${Math.round(margen * 50)}%)`, sinMargen * margen / 2]);
-  if (c.pintado) filas.push(['Pintado', k.pintado * c.n]);
+  if (c.pintado) filas.push(['Pre-pigmentado', k.pintado * c.n]);
   if (c.medida) filas.push(['Molde de la persona', k.medida]);
   if (c.urgente) filas.push([`Urgente (+${k.urgente}%)`, filas.reduce((x, f) => x + f[1], 0) * k.urgente / 100]);
   if (c.maq && maquillaje()) filas.push(['Maquillaje y aplicación', maquillaje().price]);
@@ -238,7 +238,7 @@ function pintaCotizar() {
     ${!listaCot() ? '' : `<h2>¿Qué más lleva?</h2>
     <div class="hoja lleva">
       <div class="fila"><span>¿Cuántas quiere este cliente?</span><span class="cant"><button data-ac="cotN" data-v="-1" aria-label="Una menos">−</button><b>${C.n}</b><button data-ac="cotN" data-v="1" aria-label="Una más">+</button></span></div>
-      ${marca('pintado', `Pintado (+${pesos(k.pintado)} por pieza)`)}
+      ${marca('pintado', `Pre-pigmentado (+${pesos(k.pintado)} por pieza)`)}
       ${marca('medida', `A la medida: hay que sacar molde de la persona (+${pesos(k.medida)})`)}
       ${mq ? marca('maq', `Maquillaje y aplicación (+${pesos(mq.price)})`) : ''}
       ${marca('urgente', `Es urgente (+${k.urgente}%)`)}
@@ -384,7 +384,7 @@ $('cotPasos').addEventListener('input', e => {
 
 // Cómo queda clasificada la nueva, ya con los cambios de tamaño y detalle
 const claseFinal = () => { const m = medidasDe(C), area = m.l * m.a, t = C.refs.length ? MEDIDAS.map((x, i) => [Math.abs(Math.log(area / (x[0] * x[1]))), i]).sort((a, b) => a[0] - b[0])[0][1] : C.t; return [t, Math.min(2, Math.max(0, C.d + C.det))]; };
-const cotTexto = () => [C.que.trim(), C.refs.length ? 'parecida a ' + refsDe(C).map(p => bonito(p.name)).join(' y ') + (C.tam ? ', ' + TAMS.find(x => x[0] === C.tam)[1].toLowerCase() : '') + (C.det ? ', ' + DETS.find(x => x[0] === C.det)[1].toLowerCase() : '') : `${TAMANOS[C.t][0].toLowerCase()}, ${NIVELES[C.d][0].toLowerCase()}`, `${medidasDe(C).l} × ${medidasDe(C).a} cm`, 'molde: ' + NOMBRE_MOLDE(C)[tipoMolde(C, nums())], cuantos(C.n, 'pieza', 'piezas'), C.pintado && 'pintado', C.medida && 'a la medida', C.maq && 'con maquillaje y aplicación', C.urgente && 'urgente'].filter(Boolean).join(', ');
+const cotTexto = () => [C.que.trim(), C.refs.length ? 'parecida a ' + refsDe(C).map(p => bonito(p.name)).join(' y ') + (C.tam ? ', ' + TAMS.find(x => x[0] === C.tam)[1].toLowerCase() : '') + (C.det ? ', ' + DETS.find(x => x[0] === C.det)[1].toLowerCase() : '') : `${TAMANOS[C.t][0].toLowerCase()}, ${NIVELES[C.d][0].toLowerCase()}`, `${medidasDe(C).l} × ${medidasDe(C).a} cm`, 'molde: ' + NOMBRE_MOLDE(C)[tipoMolde(C, nums())], cuantos(C.n, 'pieza', 'piezas'), C.pintado && 'pre-pigmentado', C.medida && 'a la medida', C.maq && 'con maquillaje y aplicación', C.urgente && 'urgente'].filter(Boolean).join(', ');
 AC.cotVende = () => {
   const r = cotiza(C), p = E.productos.find(x => /personalizado/i.test(x.name));
   V.items.push({ pid: p ? p.id : 'personalizado', nombre: 'PROSTÉTICO PERSONALIZADO', cat: 'Servicios', precio: r.total, cant: 1, costo: r.material, pintado: false });
@@ -399,7 +399,7 @@ AC.cotNumeros = () => {
   ventana(`<form id="fNums" class="dl"><h2>Ajustar mis números</h2>
     <p>De aquí sale el precio sugerido. El más importante es cuánto vale tu hora.</p>
     <div class="par"><label>Tu hora de trabajo<span class="pesos">${caja('knHora', k.hora, 'Tu hora')}</span></label><label>Urgente (% extra)${caja('knUrg', k.urgente, 'Urgente')}</label></div>
-    <div class="par"><label>Molde de la persona<span class="pesos">${caja('knMed', k.medida, 'Molde de la persona')}</span></label><label>Pintar cada pieza<span class="pesos">${caja('knPin', k.pintado, 'Pintar')}</span></label></div>
+    <div class="par"><label>Molde de la persona<span class="pesos">${caja('knMed', k.medida, 'Molde de la persona')}</span></label><label>Pre-pigmentar cada pieza<span class="pesos">${caja('knPin', k.pintado, 'Pre-pigmentar')}</span></label></div>
     <label>Anticipo que pides normalmente (%)${caja('knAnt', anticipoNormal(), 'Anticipo')}</label>
     <h2>Horas para esculpir y hacer el molde</h2>
     <table class="tnums"><thead><tr><th></th>${NIVELES.map(x => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${TAMANOS.map((x, i) => `<tr><td>${x[0]}</td>${k.horas[i].map((h, j) => `<td>${caja(`knH${i}${j}`, h, `Horas, ${x[0]}, ${NIVELES[j][0]}`)}</td>`).join('')}</tr>`).join('')}</tbody></table>

@@ -71,7 +71,7 @@ function pintaTicket() {
         <div class="linea-a"><span>${esc(nombreItem(i))}</span><button class="quita" data-ac="quita" data-n="${n}" aria-label="Quitar ${esc(nombreItem(i))}">✕</button></div>
         <div class="linea-b"><span class="cant"><button data-ac="menos" data-n="${n}" aria-label="Uno menos">−</button><b>${i.cant}</b><button data-ac="mas" data-n="${n}" aria-label="Uno más">+</button></span>
         <span class="pesos"><input inputmode="decimal" value="${i.precio || ''}" data-precio="${n}" aria-label="Precio de cada pieza"></span></div>
-        ${i.cat === 'Prostéticos' ? `<label class="marca"><input type="checkbox" data-pintado="${n}" ${i.pintado ? 'checked' : ''}>Pre-pintado (+${pesos(PINTADO)})</label>` : ''}
+        ${i.cat === 'Prostéticos' ? `<label class="marca"><input type="checkbox" data-pintado="${n}" ${i.pintado ? 'checked' : ''}>Pre-pigmentado (+${pesos(PINTADO)})</label>` : ''}
       </div>`).join('')}
       ${V.extras.map((x, n) => `<div class="linea"><div class="linea-a"><span>${esc(x.nombre)}<br><b class="num">${pesos(x.monto)}</b></span><button class="quita" data-ac="quitaExtra" data-n="${n}" aria-label="Quitar ${esc(x.nombre)}">✕</button></div></div>`).join('')}
       <div class="tk-mas"><button class="enlace" data-ac="extra">Agregar extra</button><button class="enlace" data-ac="descuento">${V.descuento ? 'Cambiar descuento' : 'Hacer descuento'}</button></div>

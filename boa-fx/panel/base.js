@@ -13,7 +13,7 @@ const CATS = [['Prostéticos', 'Prostéticos'], ['Complementos', 'Complementos']
 const ENTREGAS = { personal: ['Entrega personal', '¿En dónde?', 'Ej. Metro Chapultepec'], paqueteria: ['Paquetería', '¿Cuál paquetería o número de guía?', 'Ej. Estafeta'], uber: ['Uber o Didi', '¿A dónde va?', 'Ej. Colonia Roma'], otro: ['Otro', '¿Cómo se entrega?', 'Ej. Pasa al taller'] };
 const entregaDe = v => ENTREGAS[v.entrega] ? ENTREGAS[v.entrega][0] : '';
 const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
-const PINTADO = 50;         // lo que se cobra por el pre-pintado, igual que en la tienda
+const PINTADO = 50;         // lo que se cobra por el pre-pigmentado, igual que en la tienda
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sinAcentos = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -86,7 +86,7 @@ function cuentas(v) {
     faltan: items.filter(i => costoDe(i) == null).map(i => i.pid),
   };
 }
-const nombreItem = i => bonito(i.nombre) + (i.pintado ? ' pre-pintado' : '');
+const nombreItem = i => bonito(i.nombre) + (i.pintado ? ' pre-pigmentado' : '');
 const textoVenta = v => [...(v.items || []).map(i => (i.cant > 1 ? i.cant + ' × ' : '') + nombreItem(i)), ...(v.extras || []).map(x => x.nombre)].join(', ');
 
 // ---- Avisos y ventanas ----
