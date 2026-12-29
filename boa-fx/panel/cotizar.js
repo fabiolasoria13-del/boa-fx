@@ -94,7 +94,8 @@ function precioPieza(t, d) {
   return BASE[t][d];
 }
 
-const cotVacia = () => ({ t: null, d: null, uso: '', tot: 5, g: 0, n: 1, que: '', pintado: false, medida: false, urgente: false, maq: false });
+const cotVacia = () => ({ t: null, d: null, uso: '', tot: 5, g: 0, n: 1, que: '', pintado: false, medida: false, urgente: false, maq: false, ant: 0 });
+const antCot = () => C.ant || anticipoNormal();
 let C = cotVacia();
 const maquillaje = () => E.productos.find(p => p.cat === 'Servicios' && /maquillaje/i.test(p.name) && p.price > 0);
 
@@ -145,6 +146,7 @@ function pintaCotizar() {
       ${mq ? marca('maq', `Maquillaje y aplicación (+${pesos(mq.price)})`) : ''}
       ${marca('urgente', `Es urgente (+${k.urgente}%)`)}
       <label>Gramos de silicón por pieza<input id="cotG" inputmode="decimal" placeholder="${k.gramos[C.t]} aproximados" value="${C.g || ''}"></label>
+      <div class="campo"><span>¿Cuánto pides de anticipo?</span><div class="opciones">${opcionesAnticipo().map(p => `<button data-ac="cotAnt" data-v="${p}" class="${antCot() === p ? 'on' : ''}" aria-pressed="${antCot() === p}">${p}%</button>`).join('')}</div></div>
       <label>¿Qué te pidieron? (opcional)<input id="cotQue" maxlength="80" placeholder="Ej. Cuernos de demonio" value="${esc(C.que)}"></label>
     </div>`}`;
   pintaPrecio();
@@ -160,6 +162,7 @@ function pintaPrecio() {
   $('cotRes').innerHTML = `
     <div class="cobra"><span>${serie ? 'La primera vez, cobra' : 'Cobra'}</span><b class="num">${pesos(r.total)}</b>
       <p>No bajes de <b class="num">${pesos(Math.min(r.minimo, r.total))}</b>: ${serie ? 'es lo que gastas en hacerla, sin contar tu tiempo' : 'es tu material más tus horas'}.</p></div>
+    <div class="dinero">${fila(`Anticipo para apartar (${antCot()}%)`, `<b>${pesos(parteDe(r.total, antCot()))}</b>`)}${fila('Restante al entregar', `<b>${pesos(r.total - parteDe(r.total, antCot()))}</b>`)}</div>
     <div class="desglose">${r.filas.map(f => fila(f[0], pesos(Math.round(f[1])))).join('')}</div>
     <div class="despues"><h2>${serie ? 'Las siguientes' : 'Si te piden otra igual'}</h2>
       ${fila('Véndela en', `<b>${pesos(r.otra)}</b>`)}${fila(`Te cuesta en silicón (${r.gramos} g)`, pesos(Math.round(r.silicon)))}${fila('Te quedan', pesos(Math.round(r.otra - r.silicon)))}
@@ -172,6 +175,7 @@ function pintaPrecio() {
     ${l.length ? `<details ${abierto ? 'open' : ''}><summary>Piezas parecidas de tu catálogo</summary>${l.sort((a, b) => a.price - b.price).map(p => `<div class="reng">${foto(p)}<span class="reng-tx">${esc(bonito(p.name))}</span><span class="reng-num num">${pesos(p.price)}</span></div>`).join('')}</details>` : ''}`;
 }
 AC.cotUso = b => { C.uso = b.dataset.v; pintaCotizar(); };
+AC.cotAnt = b => { C.ant = +b.dataset.v; pintaCotizar(); };
 AC.cotTot = b => { C.tot = +b.dataset.v; pintaCotizar(); };
 AC.cotCatalogo = () => { const r = cotiza({ ...C, pintado: false }); editor({ cat: 'Prostéticos', name: C.que.trim(), price: r.otra, costo: Math.round(r.silicon), clase: [C.t, C.d] }); };
 AC.cotT = b => { C.t = +b.dataset.v; C.g = 0; pintaCotizar(); };
@@ -189,6 +193,7 @@ AC.cotVende = () => {
   const r = cotiza(C), p = E.productos.find(x => /personalizado/i.test(x.name));
   V.items.push({ pid: p ? p.id : 'personalizado', nombre: 'PROSTÉTICO PERSONALIZADO', cat: 'Servicios', precio: r.total, cant: 1, costo: r.material, pintado: false });
   V.nota = [V.nota, cotTexto()].filter(Boolean).join('. ').slice(0, 200);
+  if (!V.id) { V.plan = 'anticipo'; V.por = antCot(); V.anticipo = 0; }
   C = cotVacia(); guardaBorrador(); ir('vender'); $('ticket').classList.add('abierto');
 };
 
@@ -199,6 +204,7 @@ AC.cotNumeros = () => {
     <p>De aquí sale el precio sugerido. El más importante es cuánto vale tu hora.</p>
     <div class="par"><label>Tu hora de trabajo<span class="pesos">${caja('knHora', k.hora, 'Tu hora')}</span></label><label>Urgente (% extra)${caja('knUrg', k.urgente, 'Urgente')}</label></div>
     <div class="par"><label>Molde de la persona<span class="pesos">${caja('knMed', k.medida, 'Molde de la persona')}</span></label><label>Pintar cada pieza<span class="pesos">${caja('knPin', k.pintado, 'Pintar')}</span></label></div>
+    <label>Anticipo que pides normalmente (%)${caja('knAnt', anticipoNormal(), 'Anticipo')}</label>
     <h2>Horas para esculpir y hacer el molde</h2>
     <table class="tnums"><thead><tr><th></th>${NIVELES.map(x => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${TAMANOS.map((x, i) => `<tr><td>${x[0]}</td>${k.horas[i].map((h, j) => `<td>${caja(`knH${i}${j}`, h, `Horas, ${x[0]}, ${NIVELES[j][0]}`)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <h2>Tu silicón</h2>
@@ -209,7 +215,7 @@ AC.cotNumeros = () => {
     <button class="btn btn-rojo btn-grande">Guardar</button><button type="button" class="btn" data-ac="cierra">Cancelar</button></form>`);
   $('fNums').onsubmit = async e => {
     e.preventDefault();
-    const d = { hora: num($('knHora').value), urgente: num($('knUrg').value), medida: num($('knMed').value), pintado: num($('knPin').value), silPrecio: num($('knSp').value), silGramos: num($('knSg').value), merma: num($('knMe').value) };
+    const d = { anticipo: Math.min(99, Math.max(1, Math.round(num($('knAnt').value)) || 50)), hora: num($('knHora').value), urgente: num($('knUrg').value), medida: num($('knMed').value), pintado: num($('knPin').value), silPrecio: num($('knSp').value), silGramos: num($('knSg').value), merma: num($('knMe').value) };
     if (!d.hora || !d.silGramos) { brindis('Falta cuánto vale tu hora o cuántos gramos trae tu silicón.', true); return; }
     // Firestore no acepta listas dentro de listas: una por tamaño (horas0, horas1…)
     TAMANOS.forEach((_, i) => { d['horas' + i] = [0, 1, 2].map(j => num($(`knH${i}${j}`).value)); d['molde' + i] = num($('knM' + i).value); d['gramos' + i] = num($('knS' + i).value); });

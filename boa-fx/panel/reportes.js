@@ -4,10 +4,10 @@ const TIPOS = ['Envíos', 'Publicidad', 'Renta y servicios', 'Herramienta', 'Otr
 // Suma lo vendido, lo que costó y lo gastado entre dos fechas
 function resumen(ini, fin) {
   const vs = E.ventas.filter(v => v.fecha >= ini && v.fecha <= fin);
-  const r = { n: vs.length, vendido: 0, costo: 0, piezas: 0, gastos: 0, faltan: new Set(), ventas: vs };
-  vs.forEach(v => { const c = cuentas(v); r.vendido += c.total; r.costo += c.costo; r.piezas += c.piezas; c.faltan.forEach(x => r.faltan.add(x)); });
+  const r = { n: vs.length, vendido: 0, resta: 0, costo: 0, piezas: 0, gastos: 0, faltan: new Set(), ventas: vs };
+  vs.forEach(v => { const c = cuentas(v); r.vendido += c.total; r.resta += c.resta; r.costo += c.costo; r.piezas += c.piezas; c.faltan.forEach(x => r.faltan.add(x)); });
   E.gastos.forEach(g => { if (g.fecha >= ini && g.fecha <= fin) r.gastos += g.monto; });
-  r.vendido = red(r.vendido); r.costo = red(r.costo); r.gastos = red(r.gastos);
+  r.vendido = red(r.vendido); r.resta = red(r.resta); r.costo = red(r.costo); r.gastos = red(r.gastos);
   r.gana = red(r.vendido - r.costo - r.gastos);
   return r;
 }
@@ -26,26 +26,66 @@ function conteoEntregas(r) {
 AC.ponEntrega = async b => {
   if (await guardar(db.collection('ventas').doc(b.dataset.id).set({ entrega: b.dataset.v }, { merge: true }))) { $('dlg').close(); brindis('Entrega anotada'); }
 };
+// ---- Anticipos y lo que falta por cobrar ----
+// Total, cada pago y lo que resta, siempre en ese orden
+function dineroVenta(v) {
+  const c = cuentas(v), ab = abonosDe(v);
+  return `<div class="dinero"><div class="fila"><span>Total</span><b class="num">${pesos(c.total)}</b></div>
+    ${ab.map((a, n) => `<div class="fila"><span>${nombreAbono(n, c.resta, ab.length)}<small>${esc(diaNombre(a.fecha))}, ${esc(PAGOS[a.pago] || a.pago)}</small></span><b class="num">${pesos(a.monto)}</b></div>`).join('')}
+    <div class="fila ${c.resta ? 'debe' : 'pagado'}"><span>${c.resta ? 'Restante' : 'Pagado completo'}</span><b class="num">${pesos(c.resta || c.pagado)}</b></div></div>`;
+}
+function tarjetaCobrar() {
+  const l = porCobrar(); if (!l.length) return '';
+  return `<div class="hoja cobrar"><div class="fila"><h2>Por cobrar</h2><b class="num">${pesos(l.reduce((s, v) => s + cuentas(v).resta, 0))}</b></div>
+    ${l.map(v => { const c = cuentas(v); return `<div class="reng"><button class="reng-tx" data-ac="verVenta" data-id="${esc(v.id)}">${esc(v.cliente || textoVenta(v))}<small>${esc([v.cliente && textoVenta(v), diaNombre(v.fecha), `pagó ${pesos(c.pagado)} de ${pesos(c.total)}`].filter(Boolean).join(' · '))}</small></button><button class="btn btn-rojo num" data-ac="cobra" data-id="${esc(v.id)}">Cobrar ${pesos(c.resta)}</button></div>`; }).join('')}</div>`;
+}
+let cobPago = '';
+AC.cobPago = b => { cobPago = b.dataset.v; $('dlg').querySelectorAll('[data-ac=cobPago]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); };
+AC.cobra = b => {
+  const v = E.ventas.find(x => x.id === b.dataset.id); if (!v) return;
+  const resta = cuentas(v).resta; cobPago = '';
+  ventana(`<form id="fCobra" class="dl"><h2>Cobrar lo que falta</h2><p>${esc([v.cliente, textoVenta(v)].filter(Boolean).join(': '))}</p>${dineroVenta(v)}
+    <label>¿Cuánto te pagó ahora?<span class="pesos"><input id="fcMonto" inputmode="decimal" value="${resta}" required></span></label>
+    <div class="campo"><span>¿Cómo pagó?</span><div class="opciones">${Object.entries(PAGOS).map(([k, x]) => `<button type="button" data-ac="cobPago" data-v="${k}" aria-pressed="false">${x}</button>`).join('')}</div></div>
+    <label>¿Qué día fue?<input type="date" id="fcFecha" value="${hoy()}" min="${v.fecha}" max="${hoy()}" required></label>
+    <button class="btn btn-rojo btn-grande">Guardar pago</button><button type="button" class="btn" data-ac="cierra">Cancelar</button></form>`);
+  let guardando = false;
+  $('fCobra').onsubmit = async e => {
+    e.preventDefault(); if (guardando) return;
+    const monto = num($('fcMonto').value);
+    if (!monto) { brindis('Pon cuánto te pagó.', true); return; }
+    if (monto > resta) { brindis(`Solo falta ${pesos(resta)}.`, true); return; }
+    if (!cobPago) { brindis('Falta elegir cómo pagó.', true); return; }
+    guardando = true;
+    const abonos = [...abonosDe(v), { monto, pago: cobPago, fecha: $('fcFecha').value }];
+    const bien = await guardar(db.collection('ventas').doc(v.id).set({ abonos }, { merge: true }));
+    guardando = false; if (!bien) return;
+    ultimaVenta = { ...v, abonos };
+    ventana(`<div class="listo dl"><h2>${cuentas(ultimaVenta).resta ? 'Pago guardado' : '¡Pagado completo!'}</h2>${dineroVenta(ultimaVenta)}
+      <button class="btn btn-rojo btn-grande" data-ac="recibo">Mandar recibo al cliente</button><button class="btn" data-ac="cierra">Listo</button></div>`);
+  };
+};
 function pintaVentas() {
   const c = $('vtsCuerpo'), r = delMes(E.mes);
   if (!E.listo.ventas) { c.innerHTML = '<p class="vacio">Cargando ventas…</p>'; return; }
-  if (!r.n) { c.innerHTML = `<div class="hoja vacio"><p>No hay ventas en ${mesNombre(E.mes)}.</p></div>`; return; }
+  if (!r.n) { c.innerHTML = tarjetaCobrar() + `<div class="hoja vacio"><p>No hay ventas en ${mesNombre(E.mes)}.</p></div>`; return; }
   if (entMes !== E.mes) { entMes = E.mes; entVe = ''; }
   if (entVe === 'sin' && !r.ventas.some(v => !ENTREGAS[v.entrega])) entVe = '';
   const dias = {}, ve = r.ventas.filter(v => !entVe || (ENTREGAS[v.entrega] ? v.entrega : 'sin') === entVe);
   ve.forEach(v => (dias[v.fecha] = dias[v.fecha] || []).push(v));
-  c.innerHTML = `<div class="fila" style="margin-bottom:16px;flex-wrap:wrap"><p>Vendiste <b class="num">${pesos(r.vendido)}</b> en ${cuantos(r.n, 'venta', 'ventas')}</p><button class="btn" data-ac="excel">Descargar para Excel</button></div>` + conteoEntregas(r) + (ve.length ? '' : '<p class="vacio">Este mes no hay ventas con esa entrega.</p>') +
+  c.innerHTML = tarjetaCobrar() + `<div class="fila" style="margin-bottom:16px;flex-wrap:wrap"><p>Vendiste <b class="num">${pesos(r.vendido)}</b> en ${cuantos(r.n, 'venta', 'ventas')}</p><button class="btn" data-ac="excel">Descargar para Excel</button></div>` + conteoEntregas(r) + (ve.length ? '' : '<p class="vacio">Este mes no hay ventas con esa entrega.</p>') +
     Object.keys(dias).sort().reverse().map(f => `<div class="dia"><div class="dia-cab"><span>${diaNombre(f)}</span><span class="num">${pesos(dias[f].reduce((s, v) => s + cuentas(v).total, 0))}</span></div>
-      <div class="lista">${dias[f].sort((a, b) => (b.creada || '').localeCompare(a.creada || '')).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.cliente, v.hora, PAGOS[v.pago], entregaDe(v)].filter(Boolean).join(' · '))}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('')}</div></div>`).join('');
+      <div class="lista">${dias[f].sort((a, b) => (b.creada || '').localeCompare(a.creada || '')).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.cliente, v.hora, PAGOS[v.pago], entregaDe(v)].filter(Boolean).join(' · '))}${cuentas(v).resta ? `<em class="falta">Falta ${pesos(cuentas(v).resta)}</em>` : ''}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('')}</div></div>`).join('');
 }
 AC.verVenta = b => {
   const v = E.ventas.find(x => x.id === b.dataset.id); if (!v) return;
   const c = cuentas(v);
   ventana(`<h2>Venta de${v.fecha === hoy() ? '' : 'l'} ${esc(diaNombre(v.fecha).toLowerCase())}${v.hora ? ', ' + esc(v.hora) : ''}</h2>
     <table><tbody>${(v.items || []).map(i => `<tr><td>${i.cant} × ${esc(nombreItem(i))}</td><td>${pesos(i.precio * i.cant)}</td></tr>`).join('')}${(v.extras || []).map(x => `<tr><td>${esc(x.nombre)}</td><td>${pesos(x.monto)}</td></tr>`).join('')}${v.descuento ? `<tr><td>Descuento</td><td>−${pesos(v.descuento)}</td></tr>` : ''}</tbody></table>
-    <div class="total"><span>Total</span><b>${pesos(c.total)}</b></div>
-    <p>${c.faltan.length ? 'Falta poner el costo de algún producto para saber cuánto ganaste.' : `Ganaste <b class="num">${pesos(c.gana)}</b> en esta venta.`}</p>
-    <p class="nota">${esc(['Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), entregaDe(v) && 'Entrega: ' + entregaDe(v) + (v.lugar ? ', ' + v.lugar : ''), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
+    ${abonosDe(v).length ? dineroVenta(v) : `<div class="total"><span>Total</span><b>${pesos(c.total)}</b></div>`}
+    ${c.resta ? `<button class="btn btn-rojo btn-grande" data-ac="cobra" data-id="${esc(v.id)}">Cobrar lo que falta</button>` : ''}
+    <p>${c.faltan.length ? 'Falta poner el costo de algún producto para saber cuánto ganaste.' : c.resta ? `Cuando te pague completo, ganas <b class="num">${pesos(c.gana)}</b>.` : `Ganaste <b class="num">${pesos(c.gana)}</b> en esta venta.`}</p>
+    <p class="nota">${esc([!abonosDe(v).length && 'Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), entregaDe(v) && 'Entrega: ' + entregaDe(v) + (v.lugar ? ', ' + v.lugar : ''), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
     ${entregaDe(v) ? '' : `<p>¿Cómo se entregó?</p><div class="opciones">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="ponEntrega" data-id="${esc(v.id)}" data-v="${k}">${x[0]}</button>`).join('')}</div>`}
     <button class="btn" data-ac="recibo" data-id="${esc(v.id)}">Mandar recibo al cliente</button>
     <div class="par"><button class="btn" data-ac="corrige" data-id="${esc(v.id)}">Corregir</button><button class="btn btn-peligro" data-ac="borraVenta" data-id="${esc(v.id)}">Borrar</button></div>
@@ -56,6 +96,7 @@ AC.corrige = async b => {
   if ((V.items.length || V.extras.length) && V.id !== v.id && !await confirmar('Tienes una venta sin registrar', 'Si corriges esta otra, se pierde la que estabas haciendo.', 'Corregir esta')) return;
   $('dlg').close();
   V = { ...ventaVacia(), ...JSON.parse(JSON.stringify(v)) }; conCuanto = 0;
+  if (abonosDe(v).length) { V.plan = 'anticipo'; V.anticipo = v.abonos[0].monto; }
   guardaBorrador(); ir('vender'); $('ticket').classList.add('abierto');
 };
 AC.borraVenta = async b => {
@@ -67,8 +108,8 @@ AC.borraVenta = async b => {
 AC.excel = () => {
   // El apóstrofo evita que Excel lea un texto como fórmula
   const celda = x => typeof x === 'number' ? x : `"${String(x ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
-  const filas = [['Fecha', 'Hora', 'Productos', 'Cliente', 'Pago', 'Entrega', 'Lugar o guía', 'Total', 'Costo', 'Ganancia', 'Nota'],
-    ...delMes(E.mes).ventas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(v => { const c = cuentas(v); return [v.fecha, v.hora, textoVenta(v), v.cliente, PAGOS[v.pago] || v.pago, entregaDe(v), v.lugar || '', c.total, c.faltan.length ? '' : c.costo, c.faltan.length ? '' : c.gana, v.nota]; })];
+  const filas = [['Fecha', 'Hora', 'Productos', 'Cliente', 'Pago', 'Entrega', 'Lugar o guía', 'Total', 'Pagado', 'Restante', 'Costo', 'Ganancia', 'Nota'],
+    ...delMes(E.mes).ventas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(v => { const c = cuentas(v); return [v.fecha, v.hora, textoVenta(v), v.cliente, PAGOS[v.pago] || v.pago, entregaDe(v), v.lugar || '', c.total, c.pagado, c.resta, c.faltan.length ? '' : c.costo, c.faltan.length ? '' : c.gana, v.nota]; })];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map(f => f.map(celda).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `ventas-boafx-${E.mes}.csv`; a.click();
@@ -96,6 +137,7 @@ function pintaGanancias() {
     <div class="dos">
       <div class="hoja cuenta">
         <div class="fila"><span>Vendiste</span><b class="num">${pesos(r.vendido)}</b></div>
+        ${r.resta ? `<div class="fila"><span>De eso, te falta cobrar</span><button class="enlace num" data-ac="ir" data-sec="ventas">${pesos(r.resta)}</button></div>` : ''}
         <div class="fila"><span>Te costaron los productos</span><span class="num">−${pesos(r.costo)}</span></div>
         <div class="fila"><span>Gastos del mes</span><span class="num">−${pesos(r.gastos)}</span></div>
         <div class="fila queda"><span>${r.gana < 0 ? 'Por recuperar' : 'Ganaste'}</span><b class="num">${pesos(Math.abs(r.gana))}</b></div>
@@ -154,7 +196,12 @@ function partes(r, por) {
   const t = {};
   const suma = (k, n) => { t[k] = (t[k] || 0) + n; };
   r.ventas.forEach(v => {
-    if (por === 'pago') { suma(PAGOS[v.pago] || 'Otro', cuentas(v).total); return; }
+    if (por === 'pago') {
+      const ab = abonosDe(v), c = cuentas(v);
+      if (ab.length) ab.forEach(a => suma(PAGOS[a.pago] || 'Otro', a.monto)); else suma(PAGOS[v.pago] || 'Otro', c.total);
+      if (c.resta) suma('Por cobrar', c.resta);
+      return;
+    }
     (v.items || []).forEach(i => suma(i.cat || 'Otro', i.precio * i.cant));
     (v.extras || []).forEach(x => suma('Extras', x.monto));
   });

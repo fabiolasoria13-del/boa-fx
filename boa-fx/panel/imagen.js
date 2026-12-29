@@ -28,7 +28,7 @@ function renglones(x, texto, ancho) {
 const fechaLarga = f => { const [a, m, d] = f.split('-'); return `${+d} de ${MESES[m - 1]} de ${a}`; };
 const corto = n => n.split('//')[0].trim();
 
-// d: { fondo, titulo, fecha, texto, filas: [{ nombre, valor, img }], etiqueta, total, pie, claro }
+// d: { fondo, titulo, fecha, texto, filas: [{ nombre, valor, img }], dinero: [{ et, sub, valor, fuerte }] } fuerte: 'rojo' o 'marfil', la franja grande
 async function dibuja(d) {
   await Promise.all([cartel(200), letra(400, 34), letra(500, 38), letra(600, 48)].map(f => document.fonts.load(f, 'Áé¡$0')));
   const [fondo, logo, ...minis] = await Promise.all([cargaImg(d.fondo), cargaImg('/panel/logo-grande.png'), ...d.filas.map(f => f.img ? cargaImg(f.img, true) : null)]);
@@ -53,7 +53,8 @@ async function dibuja(d) {
   x.font = cartel(46); const avTit = parr.length ? renglones(x, parr[0].toUpperCase(), util) : [];
   x.font = letra(400, 32); const avTxt = parr.slice(1).map(p => renglones(x, p, util));
   const avAlto = parr.length ? 64 + avTit.length * 50 + avTxt.reduce((s, l) => s + l.length * 44 + 22, 0) : 0;
-  c.height = Math.max(1350, Math.round(yTotal + 210 + avAlto + 150));
+  const altoD = f => f.fuerte ? 210 : 136, dinAlto = d.dinero.reduce((s, f) => s + altoD(f), 0);
+  c.height = Math.max(1350, Math.round(yTotal + dinAlto + avAlto + 150));
   x = c.getContext('2d'); x.textBaseline = 'alphabetic';
 
   // Foto que se desvanece hacia el negro
@@ -86,14 +87,22 @@ async function dibuja(d) {
     y += f.alto;
   });
 
-  // Total a todo lo ancho; debajo el aviso y el pie
-  const yt = c.height - 360 - avAlto;
-  x.fillStyle = d.claro ? marfil : rojo; x.fillRect(0, yt, an, 210);
-  x.fillStyle = d.claro ? negro : '#fff';
-  x.font = cartel(70); x.fillText(d.etiqueta, m, yt + 130); const ae = x.measureText(d.etiqueta).width;
-  let tt = 184; do { x.font = cartel(tt -= 4); } while (x.measureText(d.total).width > util - ae - 40);
-  x.textAlign = 'right'; x.fillText(d.total, an - m, yt + 105 + tt * .35); x.textAlign = 'left';
-  let ya = yt + 210 + 84;
+  // El dinero a todo lo ancho, un renglón por concepto; debajo el aviso y el pie
+  const yt = c.height - 150 - avAlto - dinAlto;
+  let yd = yt;
+  d.dinero.forEach(f => {
+    const h = altoD(f), g = !!f.fuerte, ink = f.fuerte === 'marfil' ? negro : g ? '#fff' : marfil;
+    x.fillStyle = f.fuerte === 'marfil' ? marfil : g ? rojo : '#1B1918'; x.fillRect(0, yd, an, h);
+    if (!g) { x.fillStyle = 'rgba(237,232,220,.2)'; x.fillRect(0, yd, an, 2); }
+    const tl = g ? 72 : 54, mitad = yd + h / 2;
+    x.fillStyle = ink; x.font = cartel(tl); x.fillText(f.et, m, mitad + tl * .35 - (f.sub ? (g ? 22 : 18) : 0));
+    let ancho = x.measureText(f.et).width;
+    if (f.sub) { x.font = letra(g ? 500 : 400, g ? 34 : 30); if (!g) x.fillStyle = gris; x.fillText(f.sub, m, mitad + (g ? 54 : 42)); ancho = Math.max(ancho, x.measureText(f.sub).width); }
+    let t = g ? 184 : 92; do { x.font = cartel(t -= 4); } while (x.measureText(f.valor).width > util - ancho - 40);
+    x.fillStyle = ink; x.textAlign = 'right'; x.fillText(f.valor, an - m, mitad + t * .35); x.textAlign = 'left';
+    yd += h;
+  });
+  let ya = yt + dinAlto + 84;
   x.fillStyle = '#FF5A55'; x.font = cartel(46); avTit.forEach(t => { x.fillText(t, m, ya); ya += 50; });
   x.fillStyle = '#D9D2C7'; x.font = letra(400, 32); ya += 8;
   avTxt.forEach(l => { l.forEach(t => { x.fillText(t, m, ya); ya += 44; }); ya += 22; });
@@ -108,18 +117,25 @@ function imagenCotizacion() {
   return dibuja({ fondo: '/panel/fondo-cotizacion.jpg', titulo: 'COTIZACIÓN', fecha: fechaLarga(hoy()), texto: C.que.trim() || 'Prostético personalizado',
     filas: [{ nombre: 'Tamaño', valor: TAMANOS[C.t][0] }, { nombre: 'Acabado', valor: NIVELES[C.d][0] }, { nombre: 'Piezas', valor: String(C.n) },
       ...incluye.map((t, i) => ({ nombre: i ? '' : 'Incluye', valor: t })), ...(C.urgente ? [{ nombre: 'Entrega', valor: 'Urgente' }] : [])].map(f => ({ ...f, suave: true })),
-    etiqueta: 'TOTAL', total: pesos(r.total) });
+    dinero: [{ et: 'TOTAL', valor: pesos(r.total), fuerte: 'rojo' },
+      { et: 'ANTICIPO', sub: `Para apartar tu pedido (${antCot()}%)`, valor: pesos(parteDe(r.total, antCot())) },
+      { et: 'RESTANTE', sub: 'Se paga al entregar', valor: pesos(r.total - parteDe(r.total, antCot())) }] });
 }
 function imagenCompra(v) {
+  const k = cuentas(v), ab = abonosDe(v);
+  const dinero = !ab.length ? [{ et: 'TOTAL PAGADO', valor: pesos(k.total), fuerte: 'marfil' }]
+    : [{ et: 'TOTAL', valor: pesos(k.total) },
+      ...ab.map((a, n) => ({ et: nombreAbono(n, k.resta, ab.length).toUpperCase(), sub: `${PAGOS[a.pago] || a.pago}, ${fechaLarga(a.fecha)}`, valor: pesos(a.monto) })),
+      k.resta ? { et: 'RESTANTE', sub: 'Falta por pagar', valor: pesos(k.resta), fuerte: 'rojo' } : { et: 'RESTANTE', sub: 'Pagado completo', valor: '$0', fuerte: 'marfil' }];
   const mini = i => { const p = E.productos.find(p => p.id === i.pid), u = p && ((p.images && p.images[0]) || p.image); return !u ? '' : u.startsWith('imagenes/') ? '/' + u.replace(/\.(png|jpe?g)$/i, '.webp') : u.replace('/image/upload/v', '/image/upload/f_jpg,q_auto,w_200/v'); };
-  return dibuja({ fondo: '/panel/fondo-compra.jpg', dx: 90, dy: 50, titulo: 'GRACIAS POR TU COMPRA', claro: true,
+  return dibuja({ fondo: '/panel/fondo-compra.jpg', dx: 90, dy: 50, titulo: k.resta ? 'PEDIDO APARTADO' : 'GRACIAS POR TU COMPRA',
     fecha: [fechaLarga(v.fecha), v.cliente].filter(Boolean).join('   ·   '),
     filas: [...(v.items || []).map(i => ({ nombre: `${i.cant > 1 ? i.cant + ' × ' : ''}${corto(nombreItem(i))}`, valor: pesos(i.precio * i.cant), img: mini(i) })),
       ...(v.extras || []).map(e => ({ nombre: e.nombre, valor: pesos(e.monto) })),
       ...(v.descuento ? [{ nombre: 'Descuento', valor: '−' + pesos(v.descuento), suave: true }] : []),
-      { nombre: 'Forma de pago', valor: PAGOS[v.pago] || v.pago, suave: true },
+      ...(ab.length ? [] : [{ nombre: 'Forma de pago', valor: PAGOS[v.pago] || v.pago, suave: true }]),
       ...(entregaDe(v) ? [{ nombre: v.lugar ? `Entrega: ${v.lugar}` : 'Entrega', valor: entregaDe(v) === 'Entrega personal' ? 'Personal' : entregaDe(v), suave: true }] : [])],
-    etiqueta: 'TOTAL', total: pesos(cuentas(v).total) });
+    dinero });
 }
 
 // ---- Vista previa y envío ----

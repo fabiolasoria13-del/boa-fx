@@ -14,9 +14,9 @@ AC.ir = b => { if ($('dlg').open) $('dlg').close(); document.activeElement?.blur
 
 AC.ayuda = () => ventana(`<h2>Cómo se usa</h2><ol>
   <li><b>Inicio:</b> escribe o toca lo que vendiste y se abre la venta. También ves cómo va el día.</li>
-  <li><b>Vender:</b> toca lo que se llevó el cliente, elige cómo pagó y presiona «Registrar venta».</li>
+  <li><b>Vender:</b> toca lo que se llevó el cliente, di si pagó todo o solo un anticipo, y presiona «Registrar venta».</li>
   <li><b>Cotizar:</b> elige tamaño y dificultad de un prostético personalizado y te dice cuánto cobrar.</li>
-  <li><b>Ventas:</b> aquí queda cada venta por día. Toca una para corregirla, borrarla o mandar el recibo.</li>
+  <li><b>Ventas:</b> aquí queda cada venta por día. Arriba ves lo que falta por cobrar. Toca una venta para corregirla, borrarla o mandar el recibo.</li>
   <li><b>Ganancias:</b> cuánto vendiste, cuánto te quedó y cómo vas contra otros meses.</li>
   <li><b>Catálogo:</b> cambia precios, fotos y costos. Lo que cambies se ve en la tienda, menos los costos.</li>
   <li><b>Gastos:</b> anota renta, envíos o publicidad para que tu ganancia salga bien.</li></ol>

@@ -8,13 +8,15 @@ function pintaInicio() {
   // Solo sale lo que hace falta atender
   const c = cuentas(V), n = c.piezas + V.extras.length, ayer = isoDe(new Date(Date.now() - 864e5)), pend = [];
   if (n) pend.push(`<button class="pend fuerte" data-ac="sigueVenta"><span><b>${V.id ? 'Estás corrigiendo una venta' : 'Tienes una venta sin registrar'}</b><small>${esc(textoVenta(V))}</small></span><span class="num">${pesos(c.total)}</span></button>`);
+  const deben = E.listo.ventas ? porCobrar() : [];
+  if (deben.length) pend.push(`<button class="pend" data-ac="ir" data-sec="ventas"><span><b>Te falta cobrar ${cuantos(deben.length, 'pedido', 'pedidos')}</b><small>Toca para ver quién y cobrar lo que resta</small></span><span class="num">${pesos(deben.reduce((s, v) => s + cuentas(v).resta, 0))}</span></button>`);
   if (E.listo.ventas && E.ventas.length && !n && !E.ventas.some(v => v.fecha === ayer)) pend.push('<button class="pend" data-ac="ventaAyer"><span><b>Ayer no quedó ninguna venta anotada</b><small>Si vendiste algo, regístralo con la fecha de ayer</small></span></button>');
   const faltan = E.listo.costos && E.listo.ventas ? delMes(mesDe(hoy())).faltan.size : 0;
   if (faltan) pend.push(`<button class="pend" data-ac="irCostos"><span><b>Falta el costo de ${cuantos(faltan, 'producto que vendiste', 'productos que vendiste')} este mes</b><small>Ponlo para ver tu ganancia real</small></span></button>`);
   $('iniPend').innerHTML = pend.join('');
 
   $('iniHoy').innerHTML = !E.listo.ventas ? '<p class="vacio">Cargando ventas…</p>' : `<div class="fila"><h2>Hoy</h2><b class="grande num">${pesos(deHoy.reduce((s, v) => s + cuentas(v).total, 0))}</b></div>
-    ${deHoy.length ? deHoy.sort((x, y) => (y.creada || '').localeCompare(x.creada || '')).slice(0, 5).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.hora, PAGOS[v.pago]].filter(Boolean).join(' · '))}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('') + (deHoy.length > 5 ? '<button class="enlace" data-ac="ir" data-sec="ventas">Ver todas</button>' : '') : '<p class="nota">Aquí van a salir las ventas del día.</p>'}`;
+    ${deHoy.length ? deHoy.sort((x, y) => (y.creada || '').localeCompare(x.creada || '')).slice(0, 5).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.hora, PAGOS[v.pago]].filter(Boolean).join(' · '))}${cuentas(v).resta ? `<em class="falta">Falta ${pesos(cuentas(v).resta)}</em>` : ''}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('') + (deHoy.length > 5 ? '<button class="enlace" data-ac="ir" data-sec="ventas">Ver todas</button>' : '') : '<p class="nota">Aquí van a salir las ventas del día.</p>'}`;
   pintaPieza(); pintaMeta(faltan); pintaSemana();
 }
 

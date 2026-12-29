@@ -1,5 +1,5 @@
 // VENDER: tocas los productos, revisas la venta y la registras.
-const ventaVacia = () => ({ id: null, items: [], extras: [], descuento: 0, pago: '', entrega: '', lugar: '', fecha: '', cliente: '', nota: '' });
+const ventaVacia = () => ({ id: null, items: [], extras: [], descuento: 0, plan: 'todo', por: 0, anticipo: 0, abonos: null, pago: '', entrega: '', lugar: '', fecha: '', cliente: '', nota: '' });
 let V = ventaVacia();
 let venCat = '';
 let conCuanto = 0;
@@ -75,7 +75,10 @@ function pintaTicket() {
       </div>`).join('')}
       ${V.extras.map((x, n) => `<div class="linea"><div class="linea-a"><span>${esc(x.nombre)}<br><b class="num">${pesos(x.monto)}</b></span><button class="quita" data-ac="quitaExtra" data-n="${n}" aria-label="Quitar ${esc(x.nombre)}">✕</button></div></div>`).join('')}
       <div class="tk-mas"><button class="enlace" data-ac="extra">Agregar extra</button><button class="enlace" data-ac="descuento">${V.descuento ? 'Cambiar descuento' : 'Hacer descuento'}</button></div>
-      <div class="campo"><span id="pagoTit">¿Cómo pagó?</span><div class="opciones">${Object.entries(PAGOS).map(([k, x]) => `<button data-ac="pago" data-v="${k}" class="${V.pago === k ? 'on' : ''}" aria-pressed="${V.pago === k}">${x}</button>`).join('')}</div></div>
+      <div class="campo"><span>¿Cuánto te pagó?</span><div class="opciones">${[['todo', 'Todo'], ['anticipo', 'Solo un anticipo']].map(([k, x]) => `<button data-ac="plan" data-v="${k}" class="${V.plan === k ? 'on' : ''}" aria-pressed="${V.plan === k}">${x}</button>`).join('')}</div></div>
+      ${V.plan === 'anticipo' ? `<div class="campo"><label for="tkAnt">¿De cuánto fue el anticipo?</label><div class="opciones">${opcionesAnticipo().map(p => `<button data-ac="antPor" data-v="${p}">${p}%</button>`).join('')}</div><span class="pesos"><input id="tkAnt" inputmode="decimal"></span></div>
+        ${despues().map((a, n) => `<div class="linea-a" style="padding-top:12px"><span>Después pagó ${pesos(a.monto)}<br><small class="nota">${esc(diaNombre(a.fecha))}, ${esc(PAGOS[a.pago] || a.pago)}</small></span><button class="quita" data-ac="quitaAbono" data-n="${n + 1}" aria-label="Quitar este pago">✕</button></div>`).join('')}` : ''}
+      <div class="campo"><span id="pagoTit">${V.plan === 'anticipo' ? '¿Cómo pagó el anticipo?' : '¿Cómo pagó?'}</span><div class="opciones">${Object.entries(PAGOS).map(([k, x]) => `<button data-ac="pago" data-v="${k}" class="${V.pago === k ? 'on' : ''}" aria-pressed="${V.pago === k}">${x}</button>`).join('')}</div></div>
       ${V.pago === 'efectivo' ? `<div class="campo"><label>¿Con cuánto pagó? (opcional)<span class="pesos"><input id="tkCon" inputmode="decimal" value="${conCuanto || ''}"></span></label><b id="tkCambio" class="num"></b></div>` : ''}
       <div class="campo"><span id="entTit">¿Cómo se entrega?</span><div class="opciones">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="entrega" data-v="${k}" class="${V.entrega === k ? 'on' : ''}" aria-pressed="${V.entrega === k}">${x[0]}</button>`).join('')}</div></div>
       ${ENTREGAS[V.entrega] ? `<div class="campo"><label>${ENTREGAS[V.entrega][1]} (opcional)<input id="tkLugar" maxlength="100" placeholder="${ENTREGAS[V.entrega][2]}" value="${esc(V.lugar)}"></label></div>` : ''}
@@ -83,11 +86,17 @@ function pintaTicket() {
       <div class="campo"><label>Cliente (opcional)<input id="tkCliente" maxlength="80" value="${esc(V.cliente)}"></label></div>
       <div class="campo"><label>Nota (opcional)<input id="tkNota" maxlength="200" value="${esc(V.nota)}"></label></div>
     </div>
-    <div class="tk-pie"><div id="tkDesc" class="fila"></div><div class="total"><span>Total</span><b id="tkTotal"></b></div>
+    <div class="tk-pie"><div id="tkDesc" class="fila"></div><div class="total"><span>Total</span><b id="tkTotal"></b></div><div id="tkPlan" class="plan"></div>
       <button class="btn btn-rojo btn-grande" data-ac="registra" id="tkBtn">${V.id ? 'Guardar cambios' : 'Registrar venta'}</button></div>`;
   t.querySelector('.tk-cuerpo').scrollTop = arriba;
   pintaTotales();
 }
+// Lo que paga hoy: todo, un porcentaje del total o la cantidad que ella escribió
+const despues = () => V.plan === 'anticipo' ? abonosDe(V).slice(1) : [];
+const pagaHoy = total => V.plan !== 'anticipo' ? total : V.por ? parteDe(total, V.por) : V.anticipo;
+AC.plan = b => { V.plan = b.dataset.v; if (V.plan === 'anticipo' && !V.anticipo && !V.por) V.por = anticipoNormal(); cambioVenta(); };
+AC.antPor = b => { V.por = +b.dataset.v; V.anticipo = 0; cambioVenta(); };
+AC.quitaAbono = b => { V.abonos.splice(b.dataset.n, 1); cambioVenta(); };
 function pintaTotales() {
   const c = cuentas(V), n = c.piezas + V.extras.length;
   if ($('tkTotal')) {
@@ -95,7 +104,14 @@ function pintaTotales() {
     $('tkDesc').hidden = !V.descuento;
     $('tkDesc').innerHTML = `<span>Descuento</span><b class="num">−${pesos(V.descuento)}</b>`;
   }
-  if ($('tkCambio')) $('tkCambio').textContent = !conCuanto ? '' : conCuanto >= c.total ? `Dale ${pesos(conCuanto - c.total)} de cambio` : `Faltan ${pesos(c.total - conCuanto)}`;
+  const paga = pagaHoy(c.total), luego = red(despues().reduce((s, a) => s + a.monto, 0));
+  if ($('tkPlan')) {
+    $('tkPlan').hidden = V.plan !== 'anticipo';
+    $('tkPlan').innerHTML = `<div class="fila"><span>Anticipo</span><b class="num">${pesos(paga)}</b></div>${luego ? `<div class="fila"><span>Pagó después</span><b class="num">${pesos(luego)}</b></div>` : ''}<div class="fila resta"><span>Restante</span><b class="num">${pesos(Math.max(0, c.total - paga - luego))}</b></div>`;
+  }
+  if ($('tkAnt') && document.activeElement !== $('tkAnt')) $('tkAnt').value = paga || '';
+  $('ticket').querySelectorAll('[data-ac=antPor]').forEach(b => { b.classList.toggle('on', +b.dataset.v === V.por); b.setAttribute('aria-pressed', +b.dataset.v === V.por); });
+  if ($('tkCambio')) $('tkCambio').textContent = !conCuanto ? '' : conCuanto >= paga ? `Dale ${pesos(conCuanto - paga)} de cambio` : `Faltan ${pesos(paga - conCuanto)}`;
   pintaMenu();
   $('verTicket').hidden = !n;
   $('verTicket').innerHTML = `<span>Ver venta (${n})</span><span class="num">${pesos(c.total)}</span>`;
@@ -113,6 +129,7 @@ $('ticket').addEventListener('input', e => {
   const x = e.target;
   if (x.dataset.precio) V.items[x.dataset.precio].precio = num(x.value);
   else if (x.id === 'tkCon') conCuanto = num(x.value);
+  else if (x.id === 'tkAnt') { V.anticipo = num(x.value); V.por = 0; }
   else if (x.id === 'tkFecha') V.fecha = x.value === hoy() ? '' : x.value;
   else if (x.id === 'tkLugar') V.lugar = x.value;
   else if (x.id === 'tkCliente') V.cliente = x.value;
@@ -166,13 +183,18 @@ AC.registra = async b => {
   if (!V.pago) { brindis('Falta elegir cómo pagó.', true); $('pagoTit').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   if (!ENTREGAS[V.entrega]) { brindis('Falta elegir cómo se entrega.', true); $('entTit').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   V.descuento = Math.min(V.descuento || 0, cuentas(V).sub);
+  const tot = cuentas(V).total, paga = pagaHoy(tot), luego = red(despues().reduce((s, a) => s + a.monto, 0));
+  if (V.plan === 'anticipo' && !paga) { brindis('Falta de cuánto fue el anticipo.', true); return; }
+  if (V.plan === 'anticipo' && red(paga + luego) > tot) { brindis(`Lo que pagó (${pesos(paga + luego)}) es más que el total (${pesos(tot)}).`, true); return; }
   const antes = V.id && E.ventas.find(v => v.id === V.id);
   const ahora = new Date(), c = cuentas(V);
   const datos = {
     fecha: V.fecha || hoy(),
     hora: antes ? (antes.hora || '') : (V.fecha ? '' : `${p2(ahora.getHours())}:${p2(ahora.getMinutes())}`),
     items: V.items.map(i => ({ pid: i.pid, nombre: i.nombre, cat: i.cat, precio: i.precio, cant: i.cant, costo: i.costo ?? E.costos[i.pid] ?? null, pintado: !!i.pintado })),
-    extras: V.extras, descuento: V.descuento, total: c.total, pago: V.pago, entrega: V.entrega, lugar: (V.lugar || '').trim(),
+    extras: V.extras, descuento: V.descuento, total: c.total, pago: V.pago,
+    // Si el anticipo cubrió todo, es una venta pagada
+    abonos: V.plan === 'anticipo' && (paga < c.total || luego) ? [{ monto: paga, pago: V.pago, fecha: abonosDe(V)[0]?.fecha || V.fecha || hoy() }, ...despues()] : null, entrega: V.entrega, lugar: (V.lugar || '').trim(),
     cliente: V.cliente.trim(), nota: V.nota.trim(),
     creada: (antes && antes.creada) || ahora.toISOString(),
   };
@@ -182,12 +204,12 @@ AC.registra = async b => {
   const bien = await guardar(ref.set(datos));
   registrando = false;
   if (!bien) { pintaTicket(); return; }
-  const cambio = conCuanto > c.total ? conCuanto - c.total : 0;
+  const cambio = V.pago === 'efectivo' && conCuanto > paga ? red(conCuanto - paga) : 0;
   limpiaVenta();
   if (antes) { E.mes = mesDe(datos.fecha); brindis('Venta corregida'); ir('ventas'); return; }
   pinta();
   ultimaVenta = datos;
-  ventana(`<div class="listo dl"><h2>Venta registrada</h2><div class="total"><b>${pesos(c.total)}</b></div><p class="animo" id="vaHoy"></p>${cambio ? `<p>Dale <b class="num">${pesos(cambio)}</b> de cambio</p>` : ''}
+  ventana(`<div class="listo dl"><h2>${datos.abonos ? 'Pedido apartado' : 'Venta registrada'}</h2>${datos.abonos ? dineroVenta(datos) : `<div class="total"><b>${pesos(c.total)}</b></div>`}<p class="animo" id="vaHoy"></p>${cambio ? `<p>Dale <b class="num">${pesos(cambio)}</b> de cambio</p>` : ''}
     <button class="btn btn-rojo btn-grande" data-ac="recibo">Mandar recibo al cliente</button><button class="btn" data-ac="cierra">Hacer otra venta</button></div>`);
   // La venta puede tardar un instante en volver de Firestore: se cuenta si aún no está
   const deHoy = E.ventas.filter(v => v.fecha === hoy()), esta = deHoy.some(v => v.creada === datos.creada) || datos.fecha !== hoy();

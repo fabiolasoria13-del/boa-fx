@@ -56,6 +56,16 @@ document.addEventListener('error', e => {
   i.dataset.fallo = 1; i.src = i.dataset.original;
 }, true);
 
+// ---- Pagos ----
+// Una venta con anticipo guarda abonos: [{ monto, pago, fecha }], y el primero es el anticipo.
+// Sin abonos, la venta se pagó completa (así están todas las de antes).
+const abonosDe = v => Array.isArray(v.abonos) ? v.abonos : [];
+const anticipoNormal = () => Math.min(99, Math.max(1, E.calc.anticipo || 50));     // % que pide de anticipo
+const opcionesAnticipo = () => [...new Set([30, 50, 70, anticipoNormal()])].sort((a, b) => a - b);
+const parteDe = (total, por) => Math.round(total * por / 100);
+const nombreAbono = (n, resta, cuantosHay) => n === 0 ? 'Anticipo' : resta <= 0 && n === cuantosHay - 1 ? 'Pago final' : 'Abono';
+const porCobrar = () => E.ventas.filter(v => cuentas(v).resta > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
+
 // ---- Cuentas de una venta ----
 // El costo se guarda con la venta; si ese día no se sabía, se usa el que haya ahora en el catálogo.
 const costoDe = it => it.costo ?? E.costos[it.pid] ?? null;
@@ -64,7 +74,9 @@ function cuentas(v) {
   const sub = red(items.reduce((s, i) => s + i.precio * i.cant, 0) + extras.reduce((s, x) => s + x.monto, 0));
   const total = red(Math.max(0, sub - (v.descuento || 0)));
   const costo = red(items.reduce((s, i) => s + (costoDe(i) || 0) * i.cant, 0) + extras.reduce((s, x) => s + (x.costo || 0), 0));
+  const ab = abonosDe(v), pagado = ab.length ? red(ab.reduce((s, a) => s + a.monto, 0)) : total;
   return {
+    pagado, resta: red(Math.max(0, total - pagado)),
     sub, total, costo, gana: red(total - costo),
     piezas: items.reduce((s, i) => s + i.cant, 0),
     faltan: items.filter(i => costoDe(i) == null).map(i => i.pid),

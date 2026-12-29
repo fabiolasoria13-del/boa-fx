@@ -338,3 +338,15 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .ent button.on { border-color: var(--marfil); }
 .ent b { display: block; font-size: 30px; line-height: 1.1; } .ent span { color: var(--gris); font-size: 16px; }
 @media (max-width: 620px) { .ent { grid-template-columns: 1fr 1fr; } }
+
+/* Total, anticipo y restante */
+.dinero, .plan { display: grid; }
+.dinero { background: var(--fondo); border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; }
+.dinero .fila { padding: 12px 16px; border-top: 1px solid var(--linea); text-align: left; } .dinero .fila:first-child { border-top: 0; }
+.dinero small { display: block; color: var(--gris); font-size: 15px; } .dinero b { font-size: 21px; }
+.dinero .debe { background: var(--rojo); color: #fff; } .dinero .pagado { background: var(--marfil); color: var(--negro); } .dinero .debe b, .dinero .pagado b { font-size: 30px; }
+.plan { gap: 4px; } .plan[hidden] { display: none; } .plan .resta { color: var(--rojo-tx); } .plan b { font-size: 20px; }
+.falta { font-style: normal; font-weight: 600; color: var(--rojo-tx); margin-left: 8px; }
+.cobrar { margin-bottom: 22px; border-color: var(--rojo); } .cobrar > .fila > b { font-size: 30px; }
+.cobrar .reng { padding: 12px 0; } .cobrar .reng-tx { text-align: left; } .cobrar .btn { flex: none; }
+@media (max-width: 620px) { .cobrar .reng { flex-wrap: wrap; } .cobrar .reng-tx { flex: 1 1 100%; } .cobrar .btn { width: 100%; } }
