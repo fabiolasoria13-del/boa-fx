@@ -365,3 +365,19 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .afina { margin-top: 18px; } .afina:not([open]) { padding-block: 12px; }
 @media (max-width: 620px) { .refs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .refs .carta > span:last-child { font-size: 14px; } }
 #cotRefs { margin-top: 12px; }
+
+/* Resultado del cotizador: precio, cuentas en dos columnas y lo demás guardado */
+.cotizar { grid-template-columns: minmax(0, 1fr) 400px; }
+#cotRes { gap: 22px; }
+.limites { border-top: 1px solid var(--linea); margin-top: 12px; padding-top: 10px; display: grid; gap: 4px; } .limites .num { font-weight: 600; }
+#cotRes h2 { margin: 0 0 6px; }
+.cuentas th { white-space: normal; vertical-align: bottom; line-height: 1.2; width: 34%; } .cuentas th:first-child { width: 32%; }
+.cuentas td { padding: 9px 8px; } .cuentas tr > :last-child { background: var(--suave); padding-right: 12px; } .cuentas th:last-child { border-radius: 10px 10px 0 0; } .cuentas tr:last-child td:last-child { border-radius: 0 0 10px 10px; }
+.cuentas .suma td { font-weight: 600; border-top: 2px solid var(--borde); }
+.cuentas .queda td { font-weight: 700; color: var(--verde); font-size: 20px; } .cuentas .queda td:first-child { font-size: 17px; }
+.cuentas + .nota { margin-top: 10px; } .cuentas + .nota .enlace { padding: 0; }
+.acciones { display: grid; gap: 10px; }
+.apartados details { border-top: 1px solid var(--linea); } .apartados summary { padding: 13px 0; }
+.apartado { display: grid; gap: 8px; padding-bottom: 16px; } .apartado h3 { font-size: 16px; font-weight: 600; margin-top: 6px; } .apartado .tot { border-top: 1px solid var(--linea); padding-top: 8px; }
+@media (max-width: 1180px) { .cotizar { grid-template-columns: minmax(0, 1fr) 350px; } }
+.cuentas tr > :first-child { padding-left: 0; }

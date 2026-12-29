@@ -288,42 +288,53 @@ function pintaMolde() {
   $('cotMolde').innerHTML = `<b>¿De qué lo haces?</b><div class="cartas tres">${['ultracal', 'moldstar', 'otro'].map(t => { const m = moldeDe(C, t, k); return `<button class="carta${tipo === t ? ' on' : ''}" data-ac="cotMol" data-v="${t}" aria-pressed="${tipo === t}"><span><b>${nom[t]}</b><small>${t === 'otro' ? 'Tú pones el costo' : [m.uc && peso(m.uc) + ' de Ultracal', m.ms && peso(m.ms) + ' de Mold Star'].filter(Boolean).join(' y ')}</small>${t === 'otro' ? '' : `<b class="num">${pesos(Math.round(m.costo))}</b>`}${t === rec[0] ? '<em>Te recomiendo este</em>' : ''}</span></button>`; }).join('')}</div>
     <p class="nota">Te recomiendo ${nom[rec[0]]}: ${rec[1]}.${tipo === 'moldstar' ? ' Dragon Skin se pega al Mold Star si no le pones desmoldante.' : ''}</p>`;
 }
-// La receta completa: qué pesar y cuánto cuesta
-function tablaMaterial(r) {
-  const k = nums(), m = r.elMolde, g = r.gramos * C.n * (1 + k.merma / 100), parte = g / (200 + k.slacker), kits = (x, trae, uno, varios) => x > trae ? `. Necesitas ${cuantos(Math.ceil(x / trae), uno, varios)}` : '';
-  const f = (a, b, c) => `<div class="fila"><span>${a}<small>${b}</small></span><b class="num">${pesos(Math.round(c))}</b></div>`;
-  return `<div class="dinero material">
-    ${f('Molde: ' + NOMBRE_MOLDE(C)[m.tipo], m.tipo === 'otro' ? 'Costo que pusiste' : [m.uc && `${peso(m.uc)} de polvo y ${peso(m.uc * DENS.agua)} de agua${kits(m.uc, k.ucKilos * 1000, 'bulto', 'bultos')}`, m.ms && `${peso(m.ms)} de Mold Star, mitad A y mitad B${kits(m.ms, k.msGramos, 'kit', 'kits')}`].filter(Boolean).join('. '), m.costo)}
-    ${f(`Silicón para ${cuantos(C.n, 'pieza', 'piezas')}`, `${peso(parte * 100)} de A, ${peso(parte * 100)} de B y ${peso(parte * k.slacker)} de Slacker${kits(parte * 200, k.dsGramos, 'kit de Dragon Skin', 'kits de Dragon Skin')}${kits(parte * k.slacker, k.slGramos, 'pinta de Slacker', 'pintas de Slacker')}`, (r.silicon - k.otros) * C.n)}
-    ${k.otros ? f('Otros materiales', 'Encapsulado, pigmento, desmoldante', k.otros * C.n) : ''}
-    <div class="fila pagado"><span>Tu gasto en material</span><b class="num">${pesos(Math.round(r.material))}</b></div></div>
-    ${k.otros ? '' : '<p class="nota">Falta sumar encapsulado, pigmento y desmoldante. <button class="enlace" data-ac="cotNumeros">Ponerlo en mis números</button></p>'}`;
+// Lo que cobra, gasta y le queda: en este pedido y en cada pieza que haga después con el mismo molde
+function tablaCuentas(r) {
+  const k = nums(), R = Math.round, molde = R(r.molde), sil = R(r.silicon - k.otros), silN = R((r.silicon - k.otros) * C.n), otros = R(k.otros), otrosN = R(k.otros * C.n);
+  const gasta = molde + silN + otrosN, luego = sil + otros;
+  const f = (a, b, c, clase = '') => `<tr class="${clase}"><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+  return `<table class="cuentas"><thead><tr><th></th><th>${C.n > 1 ? `Este pedido (${C.n} piezas)` : 'Primera pieza'}</th><th>Cada una después</th></tr></thead><tbody>
+    ${f('Molde', pesos(molde), 'Ya lo tienes')}
+    ${f('Silicón', pesos(silN), pesos(sil))}
+    ${k.otros ? f('Otros', pesos(otrosN), pesos(otros)) : ''}
+    ${f('Gastas', pesos(gasta), pesos(luego), 'suma')}
+    ${f('Cobras', pesos(r.total), pesos(r.otra))}
+    ${f('Te quedan', pesos(r.total - gasta), pesos(r.otra - luego), 'queda')}
+    </tbody></table>
+    <p class="nota">De lo que te queda sale el pago de tu tiempo: ${duracion(r.horas)} de esculpir y hacer el molde, solo la primera vez.${k.otros ? '' : ' Falta sumar encapsulado, pigmento y desmoldante: <button class="enlace" data-ac="cotNumeros">ponerlos en mis números</button>'}</p>`;
 }
+// Qué pesar para hacerla
+function receta(r) {
+  const k = nums(), m = r.elMolde, g = r.gramos * C.n * (1 + k.merma / 100), parte = g / (200 + k.slacker);
+  const compra = [[m.uc, k.ucKilos * 1000, 'bulto de Ultracal', 'bultos de Ultracal'], [m.ms, k.msGramos, 'kit de Mold Star', 'kits de Mold Star'], [parte * 200, k.dsGramos, 'kit de Dragon Skin', 'kits de Dragon Skin'], [parte * k.slacker, k.slGramos, 'pinta de Slacker', 'pintas de Slacker']].filter(x => x[0] > x[1]).map(x => cuantos(Math.ceil(x[0] / x[1]), x[2], x[3]));
+  const f = (a, b) => `<div class="fila"><span>${a}</span><b class="num">${b}</b></div>`;
+  return `<h3>Molde: ${NOMBRE_MOLDE(C)[m.tipo]}</h3>${m.uc ? f('Ultracal en polvo', peso(m.uc)) + f('Agua', peso(m.uc * DENS.agua)) : ''}${m.ms ? f('Mold Star, parte A', peso(m.ms / 2)) + f('Mold Star, parte B', peso(m.ms / 2)) : ''}
+    <h3>Silicón para ${cuantos(C.n, 'pieza', 'piezas')}</h3>${f('Dragon Skin, parte A', peso(parte * 100))}${f('Dragon Skin, parte B', peso(parte * 100))}${k.slacker ? f('Slacker', peso(parte * k.slacker)) : ''}
+    ${compra.length ? `<p class="nota">No te alcanza con uno: necesitas ${compra.join(', ')}.</p>` : ''}`;
+}
+const abiertos = new Set();      // cuáles apartados dejó abiertos
+const apartado = (id, titulo, html) => `<details data-ap="${id}" ${abiertos.has(id) ? 'open' : ''}><summary>${titulo}</summary><div class="apartado">${html}</div></details>`;
+$('cotRes').addEventListener('toggle', e => { const id = e.target.dataset?.ap; if (id && e.target.isConnected) abiertos[e.target.open ? 'add' : 'delete'](id); }, true);
 function pintaPrecio() {
   pintaMolde();
   const listo = listaCot();
   $('cotRes').hidden = false; $('cotBarra').hidden = !listo;
   if (!listo) { $('cotRes').innerHTML = `<p class="vacio">${C.t === null ? (C.manual ? 'Elige el tamaño para empezar.' : 'Elige una pieza que se parezca y te digo cuánto cotizar.') : C.d === null ? 'Ahora elige la dificultad.' : !C.forma ? 'Falta decir cómo es por atrás.' : 'Falta decir si es pieza única.'}</p>`; return; }
   const r = cotiza(C), l = parecidas(C.t, C.d), serie = C.uso === 'serie', fila = (a, b) => `<div class="fila"><span>${a}</span><span class="num">${b}</span></div>`;
-  const abierto = $('cotRes').querySelector('details')?.open, comoOtra = cotiza({ ...C, uso: serie ? 'unica' : 'serie' }).total;
+  const comoOtra = cotiza({ ...C, uso: serie ? 'unica' : 'serie' }).total, ant = parteDe(r.total, antCot());
   $('cotBarra').innerHTML = `<span>${serie ? 'Primera vez' : 'Cobra'}</span><span class="num">${pesos(r.total)}</span>`;
   $('cotRes').innerHTML = `
     <div class="cobra"><span>${serie ? 'La primera vez, cobra' : 'Cobra'}</span><b class="num">${pesos(r.total)}</b>
-      ${r.margen ? `<p>Es una estimación: puede quedar entre <b class="num">${pesos(r.bajo)}</b> y <b class="num">${pesos(r.alto)}</b>.</p>` : ''}
-      <p>No bajes de <b class="num">${pesos(Math.min(r.minimo, r.total))}</b>: ${serie ? 'es lo que gastas en hacerla, sin contar tu tiempo' : 'es tu material más tus horas'}.</p></div>
-    <div class="dinero">${fila(`Anticipo para apartar (${antCot()}%)`, `<b>${pesos(parteDe(r.total, antCot()))}</b>`)}${fila('Restante al entregar', `<b>${pesos(r.total - parteDe(r.total, antCot()))}</b>`)}</div>
-    <h2>${r.margen && !C.g && !C.agua ? 'Material aproximado' : 'Lo que vas a gastar'}</h2>${tablaMaterial(r)}
-    <h2>De dónde sale el precio</h2>
-    <div class="desglose">${r.filas.map(f => fila(f[0], pesos(Math.round(f[1])))).join('')}</div>
-    <div class="despues"><h2>${serie ? 'Las siguientes' : 'Si te piden otra igual'}</h2>
-      ${fila('Véndela en', `<b>${pesos(r.otra)}</b>`)}${fila(`Te cuesta en material (${r.gramos} g)`, pesos(Math.round(r.silicon)))}${fila('Te quedan', pesos(Math.round(r.otra - r.silicon)))}
-      ${serie && r.falta > 0 ? `<p>${r.ventas ? `Al primer cliente le perdonas ${pesos(Math.round(r.falta))} de tu tiempo y molde. Los recuperas con ${cuantos(r.ventas, 'venta más', 'ventas más')}.` : 'A ese precio no recuperas el diseño. Mejor cóbrala como única.'}</p>` : ''}
-      ${serie && r.ventas > r.tot - C.n ? '<p class="peor">Son más de las que crees vender: no te conviene. Cóbrala como pieza única.</p>' : ''}</div>
-    <p class="nota">${serie ? 'Si fuera pieza única' : 'Si la fueras a vender más veces'}, a este cliente le cobrarías ${pesos(comoOtra)}.</p>
-    <button class="btn btn-rojo btn-grande" data-ac="cotVende">Pasar a una venta</button>
-    <button class="btn" data-ac="cotManda">Mandar cotización al cliente</button>
-    ${serie ? '<button class="btn" data-ac="cotCatalogo">Agregar el modelo al catálogo</button>' : ''}
-    ${l.length && C.manual ? `<details ${abierto ? 'open' : ''}><summary>Piezas parecidas de tu catálogo</summary>${l.sort((a, b) => a.price - b.price).map(p => `<div class="reng">${foto(p)}<span class="reng-tx">${esc(bonito(p.name))}</span><span class="reng-num num">${pesos(p.price)}</span></div>`).join('')}</details>` : ''}`;
+      <div class="limites">${fila('Anticipo (' + antCot() + '%)', pesos(ant))}${fila('Restante', pesos(r.total - ant))}${fila('No bajes de', pesos(Math.min(r.minimo, r.total)))}</div></div>
+    <section><h2>Tus cuentas</h2>${tablaCuentas(r)}
+      ${serie && r.falta > 0 ? `<p class="aviso" style="margin:10px 0 0">${!r.ventas ? 'A ese precio no recuperas el diseño. Mejor cóbrala como única.' : r.ventas > r.tot - C.n ? `Para recuperar tu tiempo y el molde necesitas ${cuantos(r.ventas, 'venta más', 'ventas más')}, y crees vender menos. Cóbrala como pieza única.` : `Con ${cuantos(r.ventas, 'venta más', 'ventas más')} recuperas los ${pesos(Math.round(r.falta))} de tiempo y molde que no le cobraste al primer cliente.`}</p>` : ''}</section>
+    <div class="acciones"><button class="btn btn-rojo btn-grande" data-ac="cotManda">Mandar cotización al cliente</button>
+    <button class="btn" data-ac="cotVende">Pasar a una venta</button>
+    ${serie ? '<button class="btn" data-ac="cotCatalogo">Agregar el modelo al catálogo</button>' : ''}</div>
+    <div class="apartados">
+    ${apartado('receta', 'Cuánto material pesar', receta(r))}
+    ${apartado('precio', 'De dónde sale el precio', r.filas.map(f => fila(f[0], pesos(Math.round(f[1])))).join('') + `<div class="fila tot"><span>Total, redondeado</span><b class="num">${pesos(r.total)}</b></div>` + (r.margen ? `<p class="nota">Como es una estimación, puede quedar entre ${pesos(r.bajo)} y ${pesos(r.alto)}.</p>` : '') + `<p class="nota">${serie ? 'Como pieza única' : 'Si la fueras a vender más veces'}, a este cliente le cobrarías ${pesos(comoOtra)}.</p>`)}
+    ${l.length && C.manual ? apartado('parecidas', 'Piezas parecidas de tu catálogo', l.sort((a, b) => a.price - b.price).map(p => `<div class="reng">${foto(p)}<span class="reng-tx">${esc(bonito(p.name))}</span><span class="reng-num num">${pesos(p.price)}</span></div>`).join('')) : ''}</div>`;
 }
 AC.cotForma = b => { C.forma = b.dataset.v; C.molde = ''; delete C.med.g; pintaCotizar(); };
 AC.cotMol = b => { C.molde = b.dataset.v; pintaCotizar(); };
