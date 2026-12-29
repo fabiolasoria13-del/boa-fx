@@ -160,6 +160,9 @@ function caraSombra(x, foto, w, dx, dy, fin) {
 }
 const todasLetras = () => Promise.all([letras(), cargaTextura()]);
 
+// La cotización vence sola: 7 días a partir del día en que se hace la imagen
+const VIGENCIA = 7;
+const venceCot = (d = new Date()) => { const f = new Date(d.getFullYear(), d.getMonth(), d.getDate() + VIGENCIA, 12); return `${DIAS[f.getDay()].toLowerCase()} ${f.getDate()} de ${MESES[f.getMonth()]}`; };
 async function hojaCotizacion() {
   await todasLetras();
   const [foto, logo] = await Promise.all([cargaImg('/panel/poster-cotizacion.jpg'), cargaImg('/panel/logo-estudio.png')]);
@@ -168,7 +171,7 @@ async function hojaCotizacion() {
   const datos = [cuantos(C.n, 'pieza', 'piezas'), C.med.l && C.med.a && `${C.med.l} × ${C.med.a} cm`, C.pintado && 'pintura', C.medida && 'molde a tu medida', C.maq && 'maquillaje y aplicación', C.urgente && 'entrega urgente'].filter(Boolean).join('  ·  ');
   x.font = letra(400, 34); const dat = renglones(x, datos, util);
   // De abajo hacia arriba: lo que lleve más texto sube la foto
-  const yAnt = alto - 280, yPre = yAnt - 206, yFr = yPre - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74, techo = yTit - tam * .72;
+  const yVal = alto - 178, yAnt = yVal - 196, yPre = yAnt - 206, yFr = yPre - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74, techo = yTit - tam * .72;
   x.limpia = true;      // la cotización va sin textura
   // La cara completa, hasta los labios, queda siempre arriba del título
   if (foto) {
@@ -183,6 +186,9 @@ async function hojaCotizacion() {
   pareja(x, yPre, [{ et: 'Primera pieza', valor: pesos(r.p1) }, { et: 'A partir de la segunda', valor: pesos(r.otra), sub: 'Cada pieza' }]);
   raya(x, yAnt - 22, 3);
   pareja(x, yAnt, [{ et: 'Anticipo para apartar', valor: pesos(ant), sub: `${antCot()}% del total` }, { et: 'Restante', valor: pesos(r.total - ant), sub: 'Se paga al entregar' }]);
+  raya(x, yVal, 5);
+  x.fillStyle = '#fff'; x.font = letra(600, 36); x.fillText(`Cotización válida por ${VIGENCIA} días`, m, yVal + 58);
+  x.fillStyle = marfil; x.font = letra(400, 32); derecha(x, `Hasta el ${venceCot()}`, an - m, yVal + 58);
   pie(x, alto);
   return c;
 }
