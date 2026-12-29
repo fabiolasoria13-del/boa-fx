@@ -1,5 +1,5 @@
 // VENDER: tocas los productos, revisas la venta y la registras.
-const ventaVacia = () => ({ id: null, items: [], extras: [], descuento: 0, pago: '', fecha: '', cliente: '', nota: '' });
+const ventaVacia = () => ({ id: null, items: [], extras: [], descuento: 0, pago: '', entrega: '', lugar: '', fecha: '', cliente: '', nota: '' });
 let V = ventaVacia();
 let venCat = '';
 let conCuanto = 0;
@@ -77,6 +77,8 @@ function pintaTicket() {
       <div class="tk-mas"><button class="enlace" data-ac="extra">Agregar extra</button><button class="enlace" data-ac="descuento">${V.descuento ? 'Cambiar descuento' : 'Hacer descuento'}</button></div>
       <div class="campo"><span id="pagoTit">¿Cómo pagó?</span><div class="opciones">${Object.entries(PAGOS).map(([k, x]) => `<button data-ac="pago" data-v="${k}" class="${V.pago === k ? 'on' : ''}" aria-pressed="${V.pago === k}">${x}</button>`).join('')}</div></div>
       ${V.pago === 'efectivo' ? `<div class="campo"><label>¿Con cuánto pagó? (opcional)<span class="pesos"><input id="tkCon" inputmode="decimal" value="${conCuanto || ''}"></span></label><b id="tkCambio" class="num"></b></div>` : ''}
+      <div class="campo"><span id="entTit">¿Cómo se entrega?</span><div class="opciones">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="entrega" data-v="${k}" class="${V.entrega === k ? 'on' : ''}" aria-pressed="${V.entrega === k}">${x[0]}</button>`).join('')}</div></div>
+      ${ENTREGAS[V.entrega] ? `<div class="campo"><label>${ENTREGAS[V.entrega][1]} (opcional)<input id="tkLugar" maxlength="100" placeholder="${ENTREGAS[V.entrega][2]}" value="${esc(V.lugar)}"></label></div>` : ''}
       <div class="campo"><label>¿Qué día fue?<input type="date" id="tkFecha" max="${hoy()}" min="${PRIMER_MES}-01" value="${V.fecha || hoy()}"></label></div>
       <div class="campo"><label>Cliente (opcional)<input id="tkCliente" maxlength="80" value="${esc(V.cliente)}"></label></div>
       <div class="campo"><label>Nota (opcional)<input id="tkNota" maxlength="200" value="${esc(V.nota)}"></label></div>
@@ -105,12 +107,14 @@ AC.menos = b => { const i = V.items[b.dataset.n]; if (i.cant > 1) i.cant--; else
 AC.quita = b => { V.items.splice(b.dataset.n, 1); cambioVenta(); };
 AC.quitaExtra = b => { V.extras.splice(b.dataset.n, 1); cambioVenta(); };
 AC.pago = b => { V.pago = b.dataset.v; if (V.pago !== 'efectivo') conCuanto = 0; cambioVenta(); };
+AC.entrega = b => { if (V.entrega !== b.dataset.v) V.lugar = ''; V.entrega = b.dataset.v; cambioVenta(); };
 // Al escribir solo cambian los números: si se redibujara todo, se perdería el cursor
 $('ticket').addEventListener('input', e => {
   const x = e.target;
   if (x.dataset.precio) V.items[x.dataset.precio].precio = num(x.value);
   else if (x.id === 'tkCon') conCuanto = num(x.value);
   else if (x.id === 'tkFecha') V.fecha = x.value === hoy() ? '' : x.value;
+  else if (x.id === 'tkLugar') V.lugar = x.value;
   else if (x.id === 'tkCliente') V.cliente = x.value;
   else if (x.id === 'tkNota') V.nota = x.value;
   else return;
@@ -160,6 +164,7 @@ AC.registra = async b => {
   const sinPrecio = V.items.find(i => !i.precio);
   if (sinPrecio) { brindis(`Falta el precio de ${nombreItem(sinPrecio)}.`, true); return; }
   if (!V.pago) { brindis('Falta elegir cómo pagó.', true); $('pagoTit').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  if (!ENTREGAS[V.entrega]) { brindis('Falta elegir cómo se entrega.', true); $('entTit').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   V.descuento = Math.min(V.descuento || 0, cuentas(V).sub);
   const antes = V.id && E.ventas.find(v => v.id === V.id);
   const ahora = new Date(), c = cuentas(V);
@@ -167,7 +172,7 @@ AC.registra = async b => {
     fecha: V.fecha || hoy(),
     hora: antes ? (antes.hora || '') : (V.fecha ? '' : `${p2(ahora.getHours())}:${p2(ahora.getMinutes())}`),
     items: V.items.map(i => ({ pid: i.pid, nombre: i.nombre, cat: i.cat, precio: i.precio, cant: i.cant, costo: i.costo ?? E.costos[i.pid] ?? null, pintado: !!i.pintado })),
-    extras: V.extras, descuento: V.descuento, total: c.total, pago: V.pago,
+    extras: V.extras, descuento: V.descuento, total: c.total, pago: V.pago, entrega: V.entrega, lugar: (V.lugar || '').trim(),
     cliente: V.cliente.trim(), nota: V.nota.trim(),
     creada: (antes && antes.creada) || ahora.toISOString(),
   };

@@ -9,6 +9,9 @@ const E = {                 // estado del panel
   mes: '',                  // mes que se está viendo, 'AAAA-MM'
 };
 const CATS = [['Prostéticos', 'Prostéticos'], ['Complementos', 'Complementos'], ['Materiales', 'Materiales'], ['Servicios', 'Servicios']];
+// Cada venta cuenta como un paquete. El segundo texto es lo que se pregunta al elegirla.
+const ENTREGAS = { personal: ['Entrega personal', '¿En dónde?', 'Ej. Metro Chapultepec'], paqueteria: ['Paquetería', '¿Cuál paquetería o número de guía?', 'Ej. Estafeta'], uber: ['Uber o Didi', '¿A dónde va?', 'Ej. Colonia Roma'], otro: ['Otro', '¿Cómo se entrega?', 'Ej. Pasa al taller'] };
+const entregaDe = v => ENTREGAS[v.entrega] ? ENTREGAS[v.entrega][0] : '';
 const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' };
 const PINTADO = 50;         // lo que se cobra por el pre-pintado, igual que en la tienda
 

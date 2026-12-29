@@ -15,15 +15,28 @@ const delMes = m => resumen(m + '-01', m + '-31');
 const porCiento = (a, b) => b > 0 ? Math.round((a - b) / b * 100) : null;
 
 // ---- VENTAS ----
+let entVe = '', entMes = '';     // forma de entrega que se está viendo, y de qué mes
+AC.entVe = b => { entVe = entVe === b.dataset.v ? '' : b.dataset.v; pintaVentas(); };
+function conteoEntregas(r) {
+  const n = k => r.ventas.filter(v => (ENTREGAS[v.entrega] ? v.entrega : 'sin') === k).length, sin = n('sin'), total = r.n - sin;
+  return `<div class="hoja entregas"><div class="fila"><h2>Paquetes de ${mesNombre(E.mes)}</h2><b class="num">${total}</b></div>
+    <div class="ent">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="entVe" data-v="${k}" class="${entVe === k ? 'on' : ''}" aria-pressed="${entVe === k}"><b class="num">${n(k)}</b><span>${x[0]}</span></button>`).join('')}</div>
+    <p class="nota">${entVe ? '<button class="enlace" data-ac="entVe" data-v="' + entVe + '">Ver todas las ventas</button>' : 'Toca una forma de entrega para ver solo esas ventas.'}${sin && entVe !== 'sin' ? ` <button class="enlace" data-ac="entVe" data-v="sin">${cuantos(sin, 'venta sin anotar', 'ventas sin anotar')}</button>` : ''}</p></div>`;
+}
+AC.ponEntrega = async b => {
+  if (await guardar(db.collection('ventas').doc(b.dataset.id).set({ entrega: b.dataset.v }, { merge: true }))) { $('dlg').close(); brindis('Entrega anotada'); }
+};
 function pintaVentas() {
   const c = $('vtsCuerpo'), r = delMes(E.mes);
   if (!E.listo.ventas) { c.innerHTML = '<p class="vacio">Cargando ventas…</p>'; return; }
   if (!r.n) { c.innerHTML = `<div class="hoja vacio"><p>No hay ventas en ${mesNombre(E.mes)}.</p></div>`; return; }
-  const dias = {};
-  r.ventas.forEach(v => (dias[v.fecha] = dias[v.fecha] || []).push(v));
-  c.innerHTML = `<div class="fila" style="margin-bottom:16px;flex-wrap:wrap"><p>Vendiste <b class="num">${pesos(r.vendido)}</b> en ${cuantos(r.n, 'venta', 'ventas')}</p><button class="btn" data-ac="excel">Descargar para Excel</button></div>` +
+  if (entMes !== E.mes) { entMes = E.mes; entVe = ''; }
+  if (entVe === 'sin' && !r.ventas.some(v => !ENTREGAS[v.entrega])) entVe = '';
+  const dias = {}, ve = r.ventas.filter(v => !entVe || (ENTREGAS[v.entrega] ? v.entrega : 'sin') === entVe);
+  ve.forEach(v => (dias[v.fecha] = dias[v.fecha] || []).push(v));
+  c.innerHTML = `<div class="fila" style="margin-bottom:16px;flex-wrap:wrap"><p>Vendiste <b class="num">${pesos(r.vendido)}</b> en ${cuantos(r.n, 'venta', 'ventas')}</p><button class="btn" data-ac="excel">Descargar para Excel</button></div>` + conteoEntregas(r) + (ve.length ? '' : '<p class="vacio">Este mes no hay ventas con esa entrega.</p>') +
     Object.keys(dias).sort().reverse().map(f => `<div class="dia"><div class="dia-cab"><span>${diaNombre(f)}</span><span class="num">${pesos(dias[f].reduce((s, v) => s + cuentas(v).total, 0))}</span></div>
-      <div class="lista">${dias[f].sort((a, b) => (b.creada || '').localeCompare(a.creada || '')).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.cliente, v.hora, PAGOS[v.pago]].filter(Boolean).join(' · '))}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('')}</div></div>`).join('');
+      <div class="lista">${dias[f].sort((a, b) => (b.creada || '').localeCompare(a.creada || '')).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.cliente, v.hora, PAGOS[v.pago], entregaDe(v)].filter(Boolean).join(' · '))}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('')}</div></div>`).join('');
 }
 AC.verVenta = b => {
   const v = E.ventas.find(x => x.id === b.dataset.id); if (!v) return;
@@ -32,7 +45,8 @@ AC.verVenta = b => {
     <table><tbody>${(v.items || []).map(i => `<tr><td>${i.cant} × ${esc(nombreItem(i))}</td><td>${pesos(i.precio * i.cant)}</td></tr>`).join('')}${(v.extras || []).map(x => `<tr><td>${esc(x.nombre)}</td><td>${pesos(x.monto)}</td></tr>`).join('')}${v.descuento ? `<tr><td>Descuento</td><td>−${pesos(v.descuento)}</td></tr>` : ''}</tbody></table>
     <div class="total"><span>Total</span><b>${pesos(c.total)}</b></div>
     <p>${c.faltan.length ? 'Falta poner el costo de algún producto para saber cuánto ganaste.' : `Ganaste <b class="num">${pesos(c.gana)}</b> en esta venta.`}</p>
-    <p class="nota">${esc(['Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
+    <p class="nota">${esc(['Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), entregaDe(v) && 'Entrega: ' + entregaDe(v) + (v.lugar ? ', ' + v.lugar : ''), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
+    ${entregaDe(v) ? '' : `<p>¿Cómo se entregó?</p><div class="opciones">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="ponEntrega" data-id="${esc(v.id)}" data-v="${k}">${x[0]}</button>`).join('')}</div>`}
     <button class="btn" data-ac="recibo" data-id="${esc(v.id)}">Mandar recibo al cliente</button>
     <div class="par"><button class="btn" data-ac="corrige" data-id="${esc(v.id)}">Corregir</button><button class="btn btn-peligro" data-ac="borraVenta" data-id="${esc(v.id)}">Borrar</button></div>
     <button class="btn" data-ac="cierra">Cerrar</button>`);
@@ -53,8 +67,8 @@ AC.borraVenta = async b => {
 AC.excel = () => {
   // El apóstrofo evita que Excel lea un texto como fórmula
   const celda = x => typeof x === 'number' ? x : `"${String(x ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
-  const filas = [['Fecha', 'Hora', 'Productos', 'Cliente', 'Pago', 'Total', 'Costo', 'Ganancia', 'Nota'],
-    ...delMes(E.mes).ventas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(v => { const c = cuentas(v); return [v.fecha, v.hora, textoVenta(v), v.cliente, PAGOS[v.pago] || v.pago, c.total, c.faltan.length ? '' : c.costo, c.faltan.length ? '' : c.gana, v.nota]; })];
+  const filas = [['Fecha', 'Hora', 'Productos', 'Cliente', 'Pago', 'Entrega', 'Lugar o guía', 'Total', 'Costo', 'Ganancia', 'Nota'],
+    ...delMes(E.mes).ventas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(v => { const c = cuentas(v); return [v.fecha, v.hora, textoVenta(v), v.cliente, PAGOS[v.pago] || v.pago, entregaDe(v), v.lugar || '', c.total, c.faltan.length ? '' : c.costo, c.faltan.length ? '' : c.gana, v.nota]; })];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map(f => f.map(celda).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `ventas-boafx-${E.mes}.csv`; a.click();

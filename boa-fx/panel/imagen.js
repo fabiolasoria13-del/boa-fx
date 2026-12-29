@@ -117,7 +117,8 @@ function imagenCompra(v) {
     filas: [...(v.items || []).map(i => ({ nombre: `${i.cant > 1 ? i.cant + ' × ' : ''}${corto(nombreItem(i))}`, valor: pesos(i.precio * i.cant), img: mini(i) })),
       ...(v.extras || []).map(e => ({ nombre: e.nombre, valor: pesos(e.monto) })),
       ...(v.descuento ? [{ nombre: 'Descuento', valor: '−' + pesos(v.descuento), suave: true }] : []),
-      { nombre: 'Forma de pago', valor: PAGOS[v.pago] || v.pago, suave: true }],
+      { nombre: 'Forma de pago', valor: PAGOS[v.pago] || v.pago, suave: true },
+      ...(entregaDe(v) ? [{ nombre: v.lugar ? `Entrega: ${v.lugar}` : 'Entrega', valor: entregaDe(v) === 'Entrega personal' ? 'Personal' : entregaDe(v), suave: true }] : [])],
     etiqueta: 'TOTAL', total: pesos(cuentas(v).total) });
 }
 

@@ -330,3 +330,11 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 @media (max-width: 1280px) { .accesos { grid-template-columns: repeat(3, minmax(0, 1fr)); } .accesos button { height: 170px; } }
 @media (max-width: 620px) { .accesos { grid-template-columns: 1fr 1fr; gap: 10px; } .accesos button { height: 150px; } }
 .previa { max-height: 46svh; }
+
+/* Conteo de paquetes por forma de entrega */
+.entregas { margin-bottom: 22px; } .entregas .fila > b { font-size: 30px; }
+.ent { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 10px; }
+.ent button { text-align: left; padding: 14px 16px; border-radius: 12px; background: var(--fondo); border: 1.5px solid var(--linea); }
+.ent button.on { border-color: var(--marfil); }
+.ent b { display: block; font-size: 30px; line-height: 1.1; } .ent span { color: var(--gris); font-size: 16px; }
+@media (max-width: 620px) { .ent { grid-template-columns: 1fr 1fr; } }
