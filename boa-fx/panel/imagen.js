@@ -160,21 +160,27 @@ const todasLetras = () => Promise.all([letras(), cargaTextura()]);
 
 async function hojaCotizacion() {
   await todasLetras();
-  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-terrifier.jpg'), cargaImg('/panel/logo-estudio.png')]);
-  const r = cotiza(C), { m, an, marfil, gris } = IMG, util = an - m * 2, alto = 1350, [c, x] = hojaNueva(alto), ant = parteDe(r.total, antCot());
+  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-cotizacion.jpg'), cargaImg('/panel/logo-estudio.png')]);
+  const r = cotiza(C), { m, an, marfil, gris } = IMG, util = an - m * 2, alto = TOPE, [c, x] = hojaNueva(alto), ant = parteDe(r.total, antCot());
   x.font = letra(600, 56); const que = renglones(x, C.que.trim() || 'Prostético personalizado', util);
   const datos = [cuantos(C.n, 'pieza', 'piezas'), C.med.l && C.med.a && `${C.med.l} × ${C.med.a} cm`, C.pintado && 'pintura', C.medida && 'molde a tu medida', C.maq && 'maquillaje y aplicación', C.urgente && 'entrega urgente'].filter(Boolean).join('  ·  ');
   x.font = letra(400, 34); const dat = renglones(x, datos, util);
-  // De abajo hacia arriba: lo que lleve más texto sube sobre la foto
-  const yPar = alto - 280, yFr = yPar - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74;
+  // De abajo hacia arriba: lo que lleve más texto sube la foto
+  const yAnt = alto - 280, yPre = yAnt - 206, yFr = yPre - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74, techo = yTit - tam * .72;
   x.limpia = true;      // la cotización va sin textura
-  caraSombra(x, foto, 860, 220, Math.min(-235, yTit - 880), yTit + 60);
-  marca(x, logo);
+  // La cara completa, hasta los labios, queda siempre arriba del título
+  if (foto) {
+    const h = foto.height * an / foto.width; x.drawImage(foto, 0, Math.min(0, techo - 20 - h * .736), an, h);
+    x.fillStyle = degradado(x, techo - 60, yTit + 40, [[0, 0], [.35, .5], [.75, .9], [1, 1]]); x.fillRect(0, techo - 60, an, yTit + 101 - techo); x.fillStyle = '#000'; x.fillRect(0, yTit + 40, an, alto);
+  }
+  if (logo) x.drawImage(logo, an - m - 372, 50, 380, 380 * logo.height / logo.width);
   titular(x, 'COTIZACIÓN', tam, yTit);
   x.fillStyle = '#fff'; x.font = letra(600, 56); que.forEach((t, i) => x.fillText(t, m, yQue + i * 62));
   x.fillStyle = gris; x.font = letra(400, 34); dat.forEach((t, i) => x.fillText(t, m, yDat + i * 44));
-  franja(x, yFr, 200, { et: C.fijo ? 'TOTAL' : 'TOTAL ESTIMADO', sub: C.fijo ? fechaLarga(hoy()) : '', valor: pesos(r.total) });
-  pareja(x, yPar, [{ et: 'Anticipo para apartar', valor: pesos(ant), sub: `${antCot()}% del total` }, { et: 'Restante', valor: pesos(r.total - ant), sub: 'Se paga al entregar' }]);
+  franja(x, yFr, 200, { et: 'TOTAL', sub: C.n > 1 ? `Por las ${C.n} piezas` : '', valor: pesos(r.total) });
+  pareja(x, yPre, [{ et: 'Primera pieza', valor: pesos(r.p1) }, { et: 'A partir de la segunda', valor: pesos(r.otra), sub: 'Cada pieza' }]);
+  raya(x, yAnt - 22, 3);
+  pareja(x, yAnt, [{ et: 'Anticipo para apartar', valor: pesos(ant), sub: `${antCot()}% del total` }, { et: 'Restante', valor: pesos(r.total - ant), sub: 'Se paga al entregar' }]);
   pie(x, alto);
   return c;
 }

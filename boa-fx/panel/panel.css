@@ -175,7 +175,7 @@ form.hoja { display: grid; gap: 16px; }
 .carta b { font-weight: 600; display: block; } .carta small { color: var(--gris); font-size: 14px; }
 .lleva { display: grid; gap: 14px; }
 #cotRes { position: sticky; top: 28px; display: grid; gap: 14px; max-height: calc(100svh - 56px); overflow-y: auto; }
-.cobra > span { font-weight: 500; } .cobra > b { display: block; font-size: 56px; line-height: 1.05; font-weight: 700; } .cobra p { margin-top: 6px; }
+.cobra [data-z=total] span { font-weight: 500; } .cobra [data-z=total] b { display: block; font-size: 56px; line-height: 1.05; font-weight: 700; } .cobra p { margin-top: 6px; }
 .desglose { border-block: 1px solid var(--linea); padding: 8px 0; } .desglose .fila { padding: 5px 0; }
 details summary { cursor: pointer; font-weight: 500; padding: 8px 0; } details .reng { padding: 8px 0; }
 .usos { grid-template-columns: 1fr 1fr !important; } .usos .carta > span { padding: 16px !important; } .usos b { font-size: 18px; margin-bottom: 4px; }
@@ -392,3 +392,7 @@ a.btn { color: inherit; }
 .cuentas .cuesta td, .cuentas .cobras td, .cuentas .ganas td { font-weight: 700; font-size: 20px; }
 .cuentas .cuesta td { border-top: 2px solid var(--borde); } .cuentas .ganas td { font-size: 24px; background: #15291E; }
 .cuentas .ganas td:first-child { font-size: 20px; padding-left: 10px; border-radius: 10px 0 0 10px; } .cuentas tr.ganas td:last-child { border-radius: 0 10px 10px 0; }
+
+/* Los dos precios que ve el cliente, para cambiarlos a mano */
+.precios { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; align-items: end; } .precios label { font-size: 15px; } .precios input { font-weight: 600; font-size: 20px; }
+.precios + .nota .enlace { padding: 0; text-align: left; }
