@@ -1005,9 +1005,9 @@
     <div class="footer-bottom">
       <div class="footer-copy">© 2024 BOA FX · Fabricado en México · Todos los derechos reservados</div>
       <div class="footer-social">
-        <a href="https://instagram.com/boafx" target="_blank">Instagram</a>
-        <a href="https://tiktok.com/@boafx" target="_blank">TikTok</a>
-        <a href="https://facebook.com/boafx" target="_blank">Facebook</a>
+        <a href="https://www.instagram.com/boa.fx" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://www.tiktok.com/@boa.fx" target="_blank" rel="noopener">TikTok</a>
+        <a href="https://www.facebook.com/profile.php?id=61589838398046" target="_blank" rel="noopener">Facebook</a>
       </div>
     </div>
   </div>
@@ -1166,7 +1166,9 @@ function optimizarImagenes(p) {
   return p;
 }
 
-function fmt(n) { return '$' + n.toLocaleString('es-MX') + ' MXN'; }
+// Todo texto que venga de la base de datos o del carrito pasa por aquí antes de pintarse
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fmt(n) { return '$' + (Number(n) || 0).toLocaleString('es-MX') + ' MXN'; }
 function slugCat(cat) {
   return cat.toLowerCase()
     .replace(/é/g,'e').replace(/ó/g,'o').replace(/á/g,'a')
@@ -1234,13 +1236,13 @@ function renderCart() {
     const el = document.createElement('div');
     el.className = 'cart-item';
     el.innerHTML = `
-      <div class="cart-item-icon">${item.icon}</div>
+      <div class="cart-item-icon">${esc(item.icon)}</div>
       <div class="cart-item-info">
-        <div class="cart-item-name">${item.name}</div>
-        <div class="cart-item-cat">${item.cat}</div>
+        <div class="cart-item-name">${esc(item.name)}</div>
+        <div class="cart-item-cat">${esc(item.cat)}</div>
         <div class="cart-item-controls">
           <button class="cart-qty-btn" onclick="changeQty(${idx},-1)">−</button>
-          <span class="cart-qty">${item.qty}</span>
+          <span class="cart-qty">${esc(item.qty)}</span>
           <button class="cart-qty-btn" onclick="changeQty(${idx},1)">+</button>
           <span class="cart-remove" onclick="removeItem(${idx})">✕ quitar</span>
         </div>
@@ -1499,7 +1501,7 @@ function openModal(p) {
   const specs = generateSpecs(p);
   const specsEl = document.getElementById('modalSpecs');
   specsEl.innerHTML = specs.length
-    ? specs.map(s => `<div class="modal-spec-row"><span class="modal-spec-label">${s.l}</span><span class="modal-spec-val">${s.v}</span></div>`).join('')
+    ? specs.map(s => `<div class="modal-spec-row"><span class="modal-spec-label">${esc(s.l)}</span><span class="modal-spec-val">${esc(s.v)}</span></div>`).join('')
     : '<p style="font-size:13px;color:var(--ghost);">Contáctanos para más información.</p>';
 
   // Actions
@@ -1631,17 +1633,17 @@ function renderProducts() {
     card.innerHTML = `
       <div class="prod-thumb ${imgPrimary ? '' : thumbClass(p.cat)}" style="${imgPrimary ? 'background:#0a0908;' : ''}position:relative;">
         ${imgPrimary ? `
-          <img class="prod-img-primary" src="${imgPrimary}" alt="${p.name}" loading="lazy" decoding="async" style="${p.imgFit ? `object-fit:${p.imgFit};padding:${p.imgPad||'12px'}` : ''}${p.imgPos ? `;object-position:${p.imgPos}` : ''}">
-          ${imgHover ? `<img class="prod-img-hover" src="${imgHover}" alt="${p.name} resultado" loading="lazy" decoding="async">` : ''}
+          <img class="prod-img-primary" src="${esc(imgPrimary)}" alt="${esc(p.name)}" loading="lazy" decoding="async" style="${p.imgFit ? `object-fit:${esc(p.imgFit)};padding:${esc(p.imgPad||'12px')}` : ''}${p.imgPos ? `;object-position:${esc(p.imgPos)}` : ''}">
+          ${imgHover ? `<img class="prod-img-hover" src="${esc(imgHover)}" alt="${esc(p.name)} resultado" loading="lazy" decoding="async">` : ''}
           ${tienePreview ? `<span class="prod-hover-hint">VER RESULTADO →</span>` : ''}
-        ` : `<div class="prod-icon">${p.icon}</div>`}
+        ` : `<div class="prod-icon">${esc(p.icon)}</div>`}
         <span class="prod-badge ${badgeClass(p.cat)}">${badgeLabel(p.cat)}</span>
-        ${p.nota ? `<div class="prod-nota-badge" title="${p.nota.replace(/"/g,'&quot;')}">⚠</div>` : ''}
+        ${p.nota ? `<div class="prod-nota-badge" title="${esc(p.nota)}">⚠</div>` : ''}
       </div>
       <div class="prod-body">
-        <div class="prod-name">${p.name}</div>
+        <div class="prod-name">${esc(p.name)}</div>
         <div class="prod-price${isCotiza ? ' cotiza-price' : ''}">${isCotiza ? 'COTIZA' : fmt(p.price)}</div>
-        <button class="prod-add-btn" data-name="${p.name}" style="${isCotiza ? 'background:rgba(37,211,102,0.1);border-color:rgba(37,211,102,0.2);color:#25D366;' : ''}">
+        <button class="prod-add-btn" data-name="${esc(p.name)}" style="${isCotiza ? 'background:rgba(37,211,102,0.1);border-color:rgba(37,211,102,0.2);color:#25D366;' : ''}">
           ${isCotiza ? '💬 Cotizar' : '+ Agregar'}
         </button>
       </div>

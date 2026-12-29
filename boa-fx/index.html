@@ -2042,6 +2042,7 @@
   /* =============================================
      CARRITO WHATSAPP
   ============================================= */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const WA_NUMBER = '525564821935'; // ← Reemplaza con tu número real
   let cart = JSON.parse(localStorage.getItem('boafx_cart') || '[]');
 
@@ -2095,11 +2096,11 @@
       el.innerHTML = `
         <div class="cart-item-thumb"><span>${icon}</span></div>
         <div class="cart-item-info">
-          <div class="cart-item-name">${item.name}</div>
-          <div class="cart-item-cat">${item.cat}</div>
+          <div class="cart-item-name">${esc(item.name)}</div>
+          <div class="cart-item-cat">${esc(item.cat)}</div>
           <div class="cart-item-controls">
             <button class="cart-qty-btn" onclick="changeQty(${idx},-1)">−</button>
-            <span class="cart-qty">${item.qty}</span>
+            <span class="cart-qty">${esc(item.qty)}</span>
             <button class="cart-qty-btn" onclick="changeQty(${idx},1)">+</button>
             <span class="cart-remove" onclick="removeItem(${idx})">✕ quitar</span>
           </div>
