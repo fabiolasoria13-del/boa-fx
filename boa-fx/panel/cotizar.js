@@ -301,7 +301,7 @@ function tablaCuentas(r) {
     ${f('Cobras', pesos(r.total), pesos(r.otra))}
     ${f('Te quedan', pesos(r.total - gasta), pesos(r.otra - luego), 'queda')}
     </tbody></table>
-    <p class="nota">De lo que te queda sale el pago de tu tiempo: ${duracion(r.horas)} de esculpir y hacer el molde, solo la primera vez.${k.otros ? '' : ' Falta sumar encapsulado, pigmento y desmoldante: <button class="enlace" data-ac="cotNumeros">ponerlos en mis números</button>'}</p>`;
+    <p class="nota">De lo que te queda sale el pago de tu tiempo: ${duracion(r.horas)} de esculpir y hacer el molde, solo la primera vez.</p>`;
 }
 // Qué pesar para hacerla
 function receta(r) {
