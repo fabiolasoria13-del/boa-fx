@@ -292,16 +292,16 @@ function pintaMolde() {
 function tablaCuentas(r) {
   const k = nums(), R = Math.round, molde = R(r.molde), sil = R(r.silicon - k.otros), silN = R((r.silicon - k.otros) * C.n), otros = R(k.otros), otrosN = R(k.otros * C.n);
   const gasta = molde + silN + otrosN, luego = sil + otros;
-  const f = (a, b, c, clase = '') => `<tr class="${clase}"><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+  const f = (a, sub, b, c, clase = '') => `<tr class="${clase}"><td>${a}<small>${sub}</small></td><td>${b}</td><td>${c}</td></tr>`;
   return `<table class="cuentas"><thead><tr><th></th><th>${C.n > 1 ? `Este pedido (${C.n} piezas)` : 'Primera pieza'}</th><th>Cada una después</th></tr></thead><tbody>
-    ${f('Molde', pesos(molde), 'Ya lo tienes')}
-    ${f('Silicón', pesos(silN), pesos(sil))}
-    ${k.otros ? f('Otros', pesos(otrosN), pesos(otros)) : ''}
-    ${f('Gastas', pesos(gasta), pesos(luego), 'suma')}
-    ${f('Cobras', pesos(r.total), pesos(r.otra))}
-    ${f('Te quedan', pesos(r.total - gasta), pesos(r.otra - luego), 'queda')}
+    ${f('Molde', 'Se hace una sola vez', pesos(molde), 'Ya lo tienes')}
+    ${f('Silicón', 'Se gasta en cada pieza', pesos(silN), pesos(sil))}
+    ${k.otros ? f('Otros', 'Se gastan en cada pieza', pesos(otrosN), pesos(otros)) : ''}
+    ${f('Te cuesta', `Molde + silicón${k.otros ? ' + otros' : ''}`, pesos(gasta), pesos(luego), 'cuesta')}
+    ${f('Cobras', 'Lo que paga el cliente', pesos(r.total), pesos(r.otra), 'cobras')}
+    ${f('Ganas', 'Lo que te queda', pesos(r.total - gasta), pesos(r.otra - luego), 'ganas')}
     </tbody></table>
-    <p class="nota">De lo que te queda sale el pago de tu tiempo: ${duracion(r.horas)} de esculpir y hacer el molde, solo la primera vez.</p>`;
+    <p class="nota">En lo que ganas con la primera va incluido tu tiempo: ${duracion(r.horas).replace(/ /g, '&nbsp;')} de esculpir y hacer el molde. Las siguientes ya no lo llevan.</p>`;
 }
 // Qué pesar para hacerla
 function receta(r) {
@@ -326,7 +326,7 @@ function pintaPrecio() {
   $('cotRes').innerHTML = `
     <div class="cobra"><span>${serie ? 'La primera vez, cobra' : 'Cobra'}</span><b class="num">${pesos(r.total)}</b>
       <div class="limites">${fila('Anticipo (' + antCot() + '%)', pesos(ant))}${fila('Restante', pesos(r.total - ant))}${fila('No bajes de', pesos(Math.min(r.minimo, r.total)))}</div></div>
-    <section><h2>Tus cuentas</h2>${tablaCuentas(r)}
+    <section><h2 class="tres"><span>Te cuesta</span>, <span>cobras</span> y <span>ganas</span></h2>${tablaCuentas(r)}
       ${serie && r.falta > 0 ? `<p class="aviso" style="margin:10px 0 0">${!r.ventas ? 'A ese precio no recuperas el diseño. Mejor cóbrala como única.' : r.ventas > r.tot - C.n ? `Para recuperar tu tiempo y el molde necesitas ${cuantos(r.ventas, 'venta más', 'ventas más')}, y crees vender menos. Cóbrala como pieza única.` : `Con ${cuantos(r.ventas, 'venta más', 'ventas más')} recuperas los ${pesos(Math.round(r.falta))} de tiempo y molde que no le cobraste al primer cliente.`}</p>` : ''}</section>
     <div class="acciones"><button class="btn btn-rojo btn-grande" data-ac="cotManda">Mandar cotización al cliente</button>
     <button class="btn" data-ac="cotVende">Pasar a una venta</button>
