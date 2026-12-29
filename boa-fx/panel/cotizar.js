@@ -111,7 +111,7 @@ const NUMEROS = {
 // Lo que paga por cada material y lo que trae. Pesos de Smooth-On: kit de prueba 2 lb (907 g), Slacker 1 lb (454 g).
 const HORAS_VIEJAS = [[1.5, 2.5, 4], [3, 5, 8], [5, 8, 12], [10, 16, 26], [14, 22, 34]];   // supuestas; si quedaron guardadas sin cambiarlas, no cuentan
 const MATERIALES = { ucPrecio: 830, ucKilos: 22.5, msPrecio: 859.74, msGramos: 907, dsPrecio: 897.95, dsGramos: 907, slPrecio: 478, slGramos: 454,
-  slacker: 100, otros: 0, merma: 15, plas: 100 };   // slacker: partes por cada 100 de A + 100 de B; otros: encapsulado, pigmento, desmoldante; plas: gramos de silicón que salen de 100 g de plastilina (cambia con la marca)
+  slacker: 100, otros: 0, merma: 15, plas: .7 };   // slacker: partes por cada 100 de A + 100 de B; otros: encapsulado, pigmento, desmoldante; plas: regla de Fabiola, peso de la escultura × 0.7 = silicón total, y entre 3 = A, B y Slacker
 const nums = () => {
   const c = E.calc || {}, k = {};
   ['hora', 'urgente', 'medida', 'pintado'].forEach(x => { k[x] = c[x] ?? NUMEROS[x]; });
@@ -136,8 +136,10 @@ function medidasDe(c, normal) {
 // Plana: media almendra, gruesa al centro y que muere en la orilla. Con forma: una piel de grosor parejo sobre una curva.
 const volPieza = (c, m) => c.forma === 'forma' ? m.l * m.a * .785 * 1.3 * m.g : m.l * m.a * m.g * .52;
 // Todo va por peso: manda el silicón que ya pesó; si no, la plastilina de la escultura; si no, lo típico de una pieza así
-const silGramos = (c, normal) => (!normal && (c.g || c.plas * nums().plas / 100)) || volPieza(c, medidasDe(c, true)) * DENS.ds;
+const silGramos = (c, normal) => (!normal && (c.g || c.plas * nums().plas)) || volPieza(c, medidasDe(c, true)) * DENS.ds;
 // Cuánto material lleva el molde. Incluye 10% de lo que se queda en el bote.
+// Su regla de la plastilina ya da lo que se mezcla: ahí no se suma desperdicio
+const mermaDe = (c, k) => 1 + (c.plas && !c.g ? 0 : k.merma) / 100;
 function moldeDe(c, tipo, k, pesado) {
   const m = medidasDe(c), base = (borde) => (m.l + borde * 2) * (m.a + borde * 2);
   let uc = 0, ms = 0;     // cm³
@@ -187,7 +189,7 @@ const maquillaje = () => E.productos.find(p => p.cat === 'Servicios' && /maquill
 const redondo = n => Math.ceil(red(n) / 10) * 10;
 function calcula(c) {
   const k = nums(), rs = refsDe(c), v2 = veces(c) ** 2, horas = Math.round((rs.length ? media(rs.map(p => { const x = claseDe(p.id); return k.horas[x[0]][x[1]]; })) * v2 ** APRENDE.horasArea * APRENDE.horasDetalle ** c.det : k.horas[c.t][c.d]) * 4) / 4 || .25, tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k, true), molde = elMolde.costo;
-  const porGramo = gramoMezcla(k) * (1 + k.merma / 100), normal = silGramos(c, true);
+  const porGramo = gramoMezcla(k) * mermaDe(c, k), normal = silGramos(c, true);
   const gramos = Math.round(silGramos(c)), silicon = red(gramos * porGramo + k.otros);
   // Si lleva más silicón que una pieza normal de ese tamaño, se cobra la diferencia
   // Precio de una pieza así: el de las parecidas, ajustado por tamaño y detalle
@@ -286,10 +288,11 @@ AC.cotRef = b => {
 AC.cotTam = b => { C.tam = +b.dataset.v; pintaCotizar(); };
 AC.cotDet = b => { C.det = +b.dataset.v; pintaCotizar(); };
 const listaCot = () => C.t !== null && C.d !== null && !!C.forma && !!C.uso;
+const porParte = g => { const s = nums().slacker, u = g / (200 + s); return s === 100 ? `${peso(u * 100)} de A, ${peso(u * 100)} de B y ${peso(u * 100)} de Slacker` : [`${peso(u * 100)} de A`, `${peso(u * 100)} de B`, s && `${peso(u * s)} de Slacker`].filter(Boolean).join(', '); };
 function pintaMolde() {
   if (!$('cotMolde')) return;
   const sil = Math.round(silGramos(C));
-  $('cotPeso').textContent = C.g ? `Uso los ${peso(C.g)} de silicón que pesaste.` : C.plas ? `Con ${peso(C.plas)} de plastilina salen unos ${peso(sil)} de silicón por pieza.` : `Si lo dejas vacío, calculo unos ${peso(sil)} de silicón, lo típico de una pieza así.`;
+  $('cotPeso').textContent = C.g ? `Uso los ${peso(C.g)} de silicón que pesaste.` : C.plas ? `${C.plas} g × ${nums().plas} = ${peso(sil)} de silicón por pieza: ${porParte(silGramos(C))}.` : `Si lo dejas vacío, calculo unos ${peso(sil)} de silicón, lo típico de una pieza así.`;
   const k = nums(), rec = recomienda(C, k), tipo = tipoMolde(C, k), nom = NOMBRE_MOLDE(C);
   $('cotMolde').innerHTML = `<b>¿De qué lo haces?</b><div class="cartas tres">${['ultracal', 'moldstar', 'otro'].map(t => { const m = moldeDe(C, t, k, tipo === t); return `<button class="carta${tipo === t ? ' on' : ''}" data-ac="cotMol" data-v="${t}" aria-pressed="${tipo === t}"><span><b>${nom[t]}</b><small>${t === 'otro' ? 'Tú pones el costo' : [m.uc && peso(m.uc) + ' de Ultracal', m.ms && peso(m.ms) + ' de Mold Star'].filter(Boolean).join(' y ')}</small>${t === 'otro' ? '' : `<b class="num">${pesos(Math.round(m.costo))}</b>`}${t === rec[0] ? '<em>Te recomiendo este</em>' : ''}</span></button>`; }).join('')}</div>
     <p class="nota">Te recomiendo ${nom[rec[0]]}: ${rec[1]}.${tipo === 'moldstar' ? ' Dragon Skin se pega al Mold Star si no le pones desmoldante.' : ''}</p>`;
@@ -322,7 +325,7 @@ function tablaCuentas(r) {
 }
 // Qué pesar para hacerla
 function receta(r) {
-  const k = nums(), m = r.elMolde, g = r.gramos * C.n * (1 + k.merma / 100), parte = g / (200 + k.slacker);
+  const k = nums(), m = r.elMolde, g = (C.plas && !C.g ? C.plas * k.plas : r.gramos) * C.n * mermaDe(C, k), parte = g / (200 + k.slacker);
   const compra = [[m.uc, k.ucKilos * 1000, 'bulto de Ultracal', 'bultos de Ultracal'], [m.ms, k.msGramos, 'kit de Mold Star', 'kits de Mold Star'], [parte * 200, k.dsGramos, 'kit de Dragon Skin', 'kits de Dragon Skin'], [parte * k.slacker, k.slGramos, 'pinta de Slacker', 'pintas de Slacker']].filter(x => x[0] > x[1]).map(x => cuantos(Math.ceil(x[0] / x[1]), x[2], x[3]));
   const f = (a, b) => `<div class="fila"><span>${a}</span><b class="num">${b}</b></div>`;
   return `<h3>Molde: ${NOMBRE_MOLDE(C)[m.tipo]}</h3>${m.uc ? f('Ultracal en polvo', peso(m.uc)) + f('Agua', peso(m.uc * DENS.agua)) : ''}${m.ms ? f('Mold Star, parte A', peso(m.ms / 2)) + f('Mold Star, parte B', peso(m.ms / 2)) : ''}
@@ -411,8 +414,8 @@ AC.cotNumeros = () => {
     <table class="tnums"><thead><tr><th></th>${NIVELES.map(x => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${TAMANOS.map((x, i) => `<tr><td>${x[0]}</td>${k.horas[i].map((h, j) => `<td>${caja(`knH${i}${j}`, h, `Horas, ${x[0]}, ${NIVELES[j][0]}`)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <h2>Lo que pagas por tus materiales</h2>
     <table class="tnums"><thead><tr><th></th><th>Precio ($)</th><th>Trae</th></tr></thead><tbody>${[['Ultracal (kg)', 'ucPrecio', 'ucKilos'], ['Mold Star (g)', 'msPrecio', 'msGramos'], ['Dragon Skin (g)', 'dsPrecio', 'dsGramos'], ['Slacker (g)', 'slPrecio', 'slGramos']].map(([n, p, t]) => `<tr><td>${n}</td><td>${caja('km_' + p, k[p], 'Precio, ' + n)}</td><td>${caja('km_' + t, k[t], 'Trae, ' + n)}</td></tr>`).join('')}</tbody></table>
-    <div class="par"><label>Slacker por cada 100 de A y 100 de B${caja('km_slacker', k.slacker, 'Slacker')}</label><label>Silicón que sale de 100 g de plastilina (g)${caja('km_plas', k.plas, 'Silicón por plastilina')}</label></div>
-    <p class="nota">Para saberlo exacto: pesa una escultura y luego la pieza de silicón. Divide silicón entre plastilina y multiplica por 100.</p>
+    <div class="par"><label>Slacker por cada 100 de A y 100 de B${caja('km_slacker', k.slacker, 'Slacker')}</label><label>Peso de la escultura multiplicado por${caja('km_plas', k.plas, 'Escultura por')}</label></div>
+    <p class="nota">Tu regla: peso de la escultura × 0.7 = silicón total. Entre 3, lo de A, B y Slacker.</p>
     <div class="par"><label>Otros por pieza<span class="pesos">${caja('km_otros', k.otros, 'Encapsulado, pigmento y desmoldante')}</span></label><label>Silicón que se desperdicia (%)${caja('km_merma', k.merma, 'Desperdicio')}</label></div>
     <p class="nota">Otros: encapsulado, pigmento y desmoldante de una pieza.</p>
     <button class="btn btn-rojo btn-grande">Guardar</button><button type="button" class="btn" data-ac="cierra">Cancelar</button></form>`);
