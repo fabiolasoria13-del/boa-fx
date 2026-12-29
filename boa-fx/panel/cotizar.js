@@ -62,6 +62,43 @@ const CLASES = {
   '8OdfDTXM33Bf0eJibVK0': [3, 2], // híbrido humano
   'epPflrKfdQFzNzBajjnW': [4, 1], // pecho vampirezco
 };
+// Largo y ancho aproximados en cm, estimados por foto, y si es plana (p) o lleva la forma de la cara (f)
+const FICHAS = {
+  '6yQnBNtvNGOwP6ulF7VL': [6, 6, 'p'], '6ghYgvJG6QfTTCjquKsw': [6, 5, 'p'], 'AMU52e5Cz9NIIAbu7ghM': [8, 6, 'p'],
+  'IsyKx9JYC9LvYH4lpLIa': [6, 5.5, 'p'], 'QhMfTLERywvEpOGZMMDw': [6, 5, 'p'], 'uWbCZXXzS6KG8C5tguVZ': [11, 4, 'p'],
+  'ixcEzovqzc46l0j2xobo': [11, 3.5, 'p'], 'AIcRGfa9ba5MsEuI0GDD': [7, 5.5, 'p'], 'I0sWTT1ZGJBSQBNYlkrB': [5, 4, 'p'],
+  'Lwcs2gv3xMn3TC2n58L6': [7, 5, 'p'], 'xE1o6XMn781zgqeoDJqU': [7, 7, 'p'], '9B3Hkh3OCzyS50uNOyUv': [7, 5, 'f'],
+  'LJcVOyhyf2ii97oCpxDQ': [6.5, 4.5, 'f'], 'IsSayiXcg2kK6qi9CVLb': [11, 5, 'p'], 'b16JljmE7CaYejaoZk3C': [8, 8, 'p'],
+  '1xGZUTh11JRjWuQmcG3z': [9, 7, 'f'], '7Xf2wAXmAFNOyeiGkAqF': [9, 8, 'f'], 'EokV9fcM9K3Suqn4lxwF': [10, 6, 'p'],
+  'NxKQMwPH1zAVhaBUFFwa': [11, 8, 'p'], 'lXYMZt0OLuOnklkXTDqA': [11, 8, 'p'], 'zaQKXcPZsD2DPbYs4ioA': [13, 4.5, 'p'],
+  'NU6X5kwsll8lnRMIfPiD': [8, 7, 'f'], 'hxRyMP39evvF9sRaRM9p': [9, 7, 'f'], 'kpJkmTblQfQJ5s4EOLyl': [11, 7, 'p'],
+  'TFFmUp4G5X17zN04W5uj': [8, 7, 'f'], 's9R70lvUxE19J3FSc9VU': [10, 8, 'p'], 'pLzP2S9QUGCBSsds3BFH': [11, 7, 'f'],
+  '3hffCeLrZRmfdldkFleE': [9, 8, 'f'], 'GkEr1RbQSlQCjIhmfLBK': [16, 9, 'f'], 'XVHEKsmK4sMc2pdBTbLR': [17, 8, 'f'],
+  'wZAmfAyKLos7WBCH87qU': [14, 7, 'f'], 'qk2fIsKWCvXbw7UL6fzG': [17, 8, 'f'], 'qDieWGZWQlXtjYwQPzFB': [17, 9, 'f'],
+  'WFe0np4Qo8p7Kky2WCW7': [14, 10, 'f'], 'a8I48DqH1XXdoC1murXQ': [14, 11, 'f'], '9RMAh5EAJvZCsfFhX89z': [23, 17, 'f'],
+  'xy4vnjdQSvB1X6jMckOJ': [22, 15, 'f'], 'VvUGqO09Ne85Sck4q0i9': [24, 17, 'f'], 'BdXXkh03OMa8lu5Odpvq': [23, 16, 'f'],
+  'jnDC4ZGeHfIF9pH5RFSe': [23, 16, 'f'], 'u8AgYrtXrInslldEgJZE': [23, 17, 'f'], 'mqKNd7zZtQnUwWTsoj2O': [25, 17, 'f'],
+  '8OdfDTXM33Bf0eJibVK0': [26, 18, 'f'], 'epPflrKfdQFzNzBajjnW': [36, 26, 'p']
+};
+// ---- Estimar por parecido, antes de que exista el molde ----
+// Salen de comparar los precios de esas 44 piezas: al doble de área el precio sube 1.7 veces (2^.79) y cada nivel de detalle suma 19%.
+// Escondiendo cada pieza y adivinando su precio con las más parecidas, el error típico fue 21% con una, 18% con dos y 15% con tres.
+const APRENDE = { area: .79, detalle: 1.19, error: [.21, .21, .18, .15], horasArea: .65, horasDetalle: 1.6 };
+const TAMS = [[-1, 'Más chica', .8], [0, 'Igual', 1], [1, 'Más grande', 1.25], [2, 'Mucho más grande', 1.5]];
+const DETS = [[-1, 'Más sencilla'], [0, 'Igual'], [1, 'Más detalle'], [2, 'Mucho más detalle']];
+const refsDe = c => (c.refs || []).map(id => E.productos.find(p => p.id === id)).filter(Boolean);
+const fichaDe = p => FICHAS[p.id] || (([l, a]) => [l, a, (claseDe(p.id) || [0])[0] > 1 ? 'f' : 'p'])(MEDIDAS[(claseDe(p.id) || [0])[0]]);
+const media = l => l.reduce((a, b) => a + b, 0) / l.length;
+const veces = c => refsDe(c).length ? TAMS.find(x => x[0] === c.tam)[2] : 1;
+// Palabras que quieren decir lo mismo al buscar parecidas
+const FAMILIAS = [['nariz', 'trompa', 'hocico'], ['cuerno', 'demonio', 'diablo', 'diabolic', 'fauno'], ['frente', 'ceja', 'antifaz'], ['boca', 'menton', 'barbilla', 'labio', 'quijada'], ['ojo', 'parpado', 'golpe'],
+  ['herida', 'corte', 'cortada', 'rasgu', 'mordida', 'sutura', 'bala', 'cicatriz', 'quemad', 'ampolla', 'infeccion', 'tripofobia'], ['cuello', 'branquia', 'escama', 'sirena', 'pez'], ['pecho', 'torso', 'espalda'], ['pomulo', 'mejilla', 'cachete'],
+  ['rostro', 'cara', 'mascara', 'careta', 'payaso', 'momia', 'calavera', 'alien', 'hibrido', 'vampiro drag', 'ernesto', 'criatura', 'monstruo']];
+function ordenParecidas(q) {
+  q = sinAcentos(q); const pal = q.split(/[^a-z0-9]+/).filter(x => x.length > 3 || x === 'ojo'), fam = FAMILIAS.filter(f => f.some(x => q.includes(x)));
+  const pts = p => { const n = sinAcentos(p.name); return pal.filter(x => n.includes(x.replace(/s$/, ''))).length * 3 + fam.filter(f => f.some(x => n.includes(x))).length * 2; };
+  return E.productos.filter(p => p.cat === 'Prostéticos' && claseDe(p.id) && p.price > 0 && !p.cotiza).map(p => [p, pts(p)]).sort((a, b) => b[1] - a[1] || a[0].price - b[0].price);
+}
 // Respaldo por si se borran del catálogo todas las piezas de un tamaño
 const BASE = [[135, 200, 250], [290, 333, 440], [450, 570, 650], [1150, 1750, 2500], [1460, 1950, 2510]];
 // Números de arranque. Los de verdad los pone ella en «Ajustar mis números».
@@ -87,7 +124,8 @@ const DENS = { ds: 1.07, ms: 1.18, uc: 1.842, agua: .38 };
 const MEDIDAS = [[5, 4, .8, .5, 2], [8, 6, 1.2, .6, 4], [16, 9, 1.2, .6, 5], [22, 16, 1.2, .6, 9], [38, 30, 1.2, .5, 8]];
 const FORMAS = { plana: ['Plana por atrás', 'Herida, cortada, escamas. Molde abierto, de una parte.'], forma: ['Lleva la forma de la cara', 'Nariz, frente, rostro. Molde de dos partes.'] };
 function medidasDe(c, normal) {
-  const [l, a, gp, gf, z] = MEDIDAS[c.t], m = normal ? {} : c.med || {};
+  let [l, a, gp, gf, z] = MEDIDAS[c.t]; const m = normal ? {} : c.med || {}, rs = refsDe(c).map(fichaDe), v = veces(c), dec = n => Math.round(n * 10) / 10;
+  if (rs.length) { l = dec(media(rs.map(x => x[0])) * v); a = dec(media(rs.map(x => x[1])) * v); z = dec(z * v); gp = dec(gp * Math.sqrt(v)); }
   return { l: m.l || l, a: m.a || a, g: m.g || (c.forma === 'forma' ? gf : gp), z: m.z || z };
 }
 // Plana: media almendra, gruesa al centro y que muere en la orilla. Con forma: una piel de grosor parejo sobre una curva.
@@ -131,24 +169,29 @@ function precioPieza(t, d) {
   return BASE[t][d];
 }
 
-const cotVacia = () => ({ t: null, d: null, uso: '', forma: '', med: {}, ganchos: false, molde: '', moldeOtro: 0, tot: 5, g: 0, agua: 0, n: 1, que: '', pintado: false, medida: false, urgente: false, maq: false, ant: 0 });
+const cotVacia = () => ({ t: null, d: null, uso: '', refs: [], tam: 0, det: 0, manual: false, fijo: false, todas: false, forma: '', med: {}, ganchos: false, molde: '', moldeOtro: 0, tot: 5, g: 0, agua: 0, n: 1, que: '', pintado: false, medida: false, urgente: false, maq: false, ant: 0 });
 const antCot = () => C.ant || anticipoNormal();
 let C = cotVacia();
 const maquillaje = () => E.productos.find(p => p.cat === 'Servicios' && /maquillaje/i.test(p.name) && p.price > 0);
 
 const redondo = n => Math.ceil(red(n) / 10) * 10;
 function cotiza(c) {
-  const k = nums(), horas = k.horas[c.t][c.d], tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k), molde = elMolde.costo;
+  const k = nums(), rs = refsDe(c), v2 = veces(c) ** 2, horas = Math.round((rs.length ? media(rs.map(p => { const x = claseDe(p.id); return k.horas[x[0]][x[1]]; })) * v2 ** APRENDE.horasArea * APRENDE.horasDetalle ** c.det : k.horas[c.t][c.d]) * 2) / 2 || .5, tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k), molde = elMolde.costo;
   const porGramo = gramoMezcla(k) * (1 + k.merma / 100), normal = silGramos(c, true);
   // Si ya la pesó manda eso; si no, el agua que le cabe al molde; si no, las medidas
   const gramos = Math.round(c.g || (c.agua ? c.agua * DENS.ds : silGramos(c))), silicon = red(gramos * porGramo + k.otros);
   // Si lleva más silicón que una pieza normal de ese tamaño, se cobra la diferencia
-  const pieza = precioPieza(c.t, c.d) + Math.max(0, gramos - normal) * porGramo;
+  // Precio de una pieza así: el de las parecidas, ajustado por tamaño y detalle
+  const parecido = rs.length ? Math.exp(media(rs.map(p => Math.log(p.price)))) * v2 ** APRENDE.area * APRENDE.detalle ** c.det : precioPieza(c.t, c.d);
+  const pieza = parecido + Math.max(0, gramos - normal) * porGramo;
   const diseno = tiempo + molde, serie = c.uso === 'serie', tot = Math.max(c.tot, c.n);
   // En serie paga su parte del diseño, pero nunca menos de lo que se gasta en material para hacérsela
   const paga = serie ? Math.min(diseno, Math.max(diseno * c.n / tot, molde + silicon * c.n - pieza * c.n)) : diseno;
   const filas = [[cuantos(c.n, 'pieza', 'piezas'), pieza * c.n],
     [serie ? 'Su parte del diseño y molde' : `Esculpir y hacer el molde (${horas} h)`, paga]];
+  // Todavía no existe el molde: se cobra la mitad del error típico como colchón
+  const margen = c.fijo ? 0 : APRENDE.error[rs.length], sinMargen = filas.reduce((x, f) => x + f[1], 0);
+  if (margen) filas.push([`Imprevistos (${Math.round(margen * 50)}%)`, sinMargen * margen / 2]);
   if (c.pintado) filas.push(['Pintado', k.pintado * c.n]);
   if (c.medida) filas.push(['Molde de la persona', k.medida]);
   if (c.urgente) filas.push([`Urgente (+${k.urgente}%)`, filas.reduce((x, f) => x + f[1], 0) * k.urgente / 100]);
@@ -156,7 +199,8 @@ function cotiza(c) {
   const total = redondo(filas.reduce((x, f) => x + f[1], 0));
   const material = red(silicon * c.n + molde), otra = redondo(pieza + (c.pintado ? k.pintado : 0));
   const falta = red(diseno - paga), deja = red(otra - silicon - (c.pintado ? k.pintado : 0));
-  return { elMolde, filas, total, material, horas, tiempo, molde, gramos, silicon, otra, falta, deja, tot,
+  const sube = c.urgente ? 1 + k.urgente / 100 : 1;
+  return { margen, bajo: redondo(total - sinMargen * margen * 1.5 * sube), alto: redondo(total + sinMargen * margen / 2 * sube), elMolde, filas, total, material, horas, tiempo, molde, gramos, silicon, otra, falta, deja, tot,
     ventas: falta > 0 && deja > 0 ? Math.ceil(falta / deja) : 0,
     minimo: redondo(material + (serie ? 0 : tiempo) + (c.medida ? k.medida : 0)) };
 }
@@ -168,24 +212,22 @@ function pintaCotizar() {
   const muestra = (t, d) => { const l = parecidas(t, d).filter(p => p.image || p.images?.length); return l[l.length >> 1]; };
   const marca = (k, txt) => `<label class="marca"><input type="checkbox" data-cot="${k}" ${C[k] ? 'checked' : ''}>${txt}</label>`;
   const k = nums(), mq = maquillaje();
+  const compara = (ac, l, v) => `<div class="opciones">${l.map(([n, x]) => `<button data-ac="${ac}" data-v="${n}" class="${v === n ? 'on' : ''}" aria-pressed="${v === n}">${x}</button>`).join('')}</div>`;
   $('cotPasos').innerHTML = `
-    <h2>¿De qué tamaño es?</h2>
+    <h2><label for="cotQue">¿Qué te pidieron?</label></h2>
+    <input id="cotQue" maxlength="80" placeholder="Ej. Nariz de bruja, cuernos de demonio" value="${esc(C.que)}" autocomplete="off">
+    ${C.manual ? `<h2>¿De qué tamaño es?</h2>
     <div class="cartas">${TAMANOS.map((x, i) => carta('cotT', i, C.t === i, x, muestra(i, 1) || muestra(i))).join('')}</div>
     ${C.t === null ? '' : `<h2>¿Qué tan difícil es?</h2>
     <div class="cartas tres">${NIVELES.map((x, i) => carta('cotD', i, C.d === i, x, muestra(C.t, i))).join('')}</div>`}
     ${C.t === null || C.d === null ? '' : `<h2>¿Cómo es por atrás?</h2>
     <div class="cartas usos">${Object.entries(FORMAS).map(([v, [n, x]]) => `<button class="carta${C.forma === v ? ' on' : ''}" data-ac="cotForma" data-v="${v}" aria-pressed="${C.forma === v}"><span><b>${n}</b><small>${x}</small></span></button>`).join('')}</div>`}
-    ${!C.forma || C.d === null ? '' : `<h2>Medidas y molde</h2>
-    <div class="hoja lleva">
-      <p class="nota">Ya puse unas medidas aproximadas. Cámbialas por las de la pieza.</p>
-      <div class="medidas">${[['l', 'Largo'], ['a', 'Ancho'], ['g', C.forma === 'forma' ? 'Grosor promedio' : 'Grosor al centro'], ...(C.forma === 'forma' ? [['z', 'Cuánto sobresale']] : [])].map(([x, n]) => `<label>${n} (cm)<input data-med="${x}" inputmode="decimal" placeholder="${medidasDe(C, true)[x]}" value="${C.med[x] || ''}"></label>`).join('')}</div>
-      ${marca('ganchos', 'Tiene partes donde un molde duro se atoraría')}
-      <div id="cotMolde" class="moldes"></div>
-      ${C.molde === 'otro' ? `<label>¿Cuánto te cuesta ese molde?<span class="pesos"><input id="cotOtro" inputmode="decimal" value="${C.moldeOtro || ''}"></span></label>` : ''}
-      <details ${C.g || C.agua ? 'open' : ''}><summary>Ya tengo el molde y lo quiero exacto</summary>
-        <div class="medidas"><label>Gramos de agua que le caben<input id="cotAgua" inputmode="decimal" value="${C.agua || ''}"></label><label>O gramos de silicón, si ya hiciste una<input id="cotG" inputmode="decimal" value="${C.g || ''}"></label></div>
-        <p class="nota">Pesa el molde vacío y luego lleno de agua: la diferencia es lo que le cabe. Si es de Ultracal, séllalo antes para que no absorba.</p></details>
-    </div>`}
+    <button class="enlace" data-ac="cotModo">Mejor compararla con mis piezas</button>`
+    : `<h2>¿A cuáles de tus piezas se parece?</h2>
+    <p class="nota">Piensa en el tamaño y el trabajo que lleva. Elige hasta 3: con más piezas, la estimación sale mejor.</p>
+    <div id="cotRefs"></div>
+    ${!C.refs.length ? '' : `<h2>Comparada con ${C.refs.length > 1 ? 'esas' : 'esa'}, la nueva es…</h2>
+    <div class="hoja lleva"><div class="campo" style="padding:0"><span>De tamaño</span>${compara('cotTam', TAMS, C.tam)}</div><div class="campo" style="padding:0"><span>De detalle</span>${compara('cotDet', DETS, C.det)}</div></div>`}`}
     ${!C.forma || C.d === null ? '' : `<h2>¿Este modelo te sirve para vender más?</h2>
     <div class="cartas usos">${[['unica', 'Es pieza única', 'Nadie más la va a comprar. El cliente paga todo tu tiempo y el molde.'], ['serie', 'La puedo vender más', 'Se queda en tu catálogo. El primer cliente paga solo una parte.']].map(([v, n, x]) => `<button class="carta${C.uso === v ? ' on' : ''}" data-ac="cotUso" data-v="${v}" aria-pressed="${C.uso === v}"><span><b>${n}</b><small>${x}</small></span></button>`).join('')}</div>
     ${C.uso === 'serie' ? `<div class="campo"><span>¿Cuántas crees vender en total?</span><div class="opciones">${[3, 5, 10, 20].map(n => `<button data-ac="cotTot" data-v="${n}" class="${C.tot === n ? 'on' : ''}" aria-pressed="${C.tot === n}">${n}</button>`).join('')}</div></div>` : ''}`}
@@ -197,10 +239,44 @@ function pintaCotizar() {
       ${mq ? marca('maq', `Maquillaje y aplicación (+${pesos(mq.price)})`) : ''}
       ${marca('urgente', `Es urgente (+${k.urgente}%)`)}
       <div class="campo"><span>¿Cuánto pides de anticipo?</span><div class="opciones">${opcionesAnticipo().map(p => `<button data-ac="cotAnt" data-v="${p}" class="${antCot() === p ? 'on' : ''}" aria-pressed="${antCot() === p}">${p}%</button>`).join('')}</div></div>
-      <label>¿Qué te pidieron? (opcional)<input id="cotQue" maxlength="80" placeholder="Ej. Cuernos de demonio" value="${esc(C.que)}"></label>
-    </div>`}`;
+    </div>
+    <details class="hoja lleva afina" ${C.afina ? 'open' : ''}><summary>Afinar medidas y molde (opcional)</summary>
+      <p class="nota">Para una estimación no hace falta. Úsalo si ya sabes las medidas o cuando el cliente diga que sí.</p>
+      ${C.manual ? '' : `<div class="campo" style="padding:0"><span>¿Cómo es por atrás?</span><div class="opciones">${Object.entries(FORMAS).map(([v, [n]]) => `<button data-ac="cotForma" data-v="${v}" class="${C.forma === v ? 'on' : ''}" aria-pressed="${C.forma === v}">${n}</button>`).join('')}</div></div>`}
+      <div class="medidas">${[['l', 'Largo'], ['a', 'Ancho'], ['g', C.forma === 'forma' ? 'Grosor promedio' : 'Grosor al centro'], ...(C.forma === 'forma' ? [['z', 'Cuánto sobresale']] : [])].map(([x, n]) => `<label>${n} (cm)<input data-med="${x}" inputmode="decimal" placeholder="${medidasDe(C, true)[x]}" value="${C.med[x] || ''}"></label>`).join('')}</div>
+      ${marca('ganchos', 'Tiene partes donde un molde duro se atoraría')}
+      <div id="cotMolde" class="moldes"></div>
+      ${C.molde === 'otro' ? `<label>¿Cuánto te cuesta ese molde?<span class="pesos"><input id="cotOtro" inputmode="decimal" value="${C.moldeOtro || ''}"></span></label>` : ''}
+      <b>Si ya tienes el molde</b>
+      <div class="medidas"><label>Gramos de agua que le caben<input id="cotAgua" inputmode="decimal" value="${C.agua || ''}"></label><label>O gramos de silicón, si ya hiciste una<input id="cotG" inputmode="decimal" value="${C.g || ''}"></label></div>
+      <p class="nota">Pesa el molde vacío y luego lleno de agua: la diferencia es lo que le cabe. Si es de Ultracal, séllalo antes para que no absorba.</p>
+      ${marca('fijo', 'Ya es el precio final, no una estimación')}
+    </details>`}`;
+  $('cotPasos').querySelector('.afina')?.addEventListener('toggle', e => { C.afina = e.target.open; });
+  pintaRefs();
   pintaPrecio();
 }
+function pintaRefs() {
+  if (!$('cotRefs')) return;
+  const l = ordenParecidas(C.que), hay = l.filter(x => x[1]).length, ver = C.todas ? l.length : Math.max(10, Math.min(hay, 15));
+  $('cotRefs').innerHTML = `<div class="refs">${l.filter((x, i) => i < ver || C.refs.includes(x[0].id)).map(([p]) => { const on = C.refs.includes(p.id); return `<button class="carta${on ? ' on' : ''}" data-ac="cotRef" data-v="${esc(p.id)}" aria-pressed="${on}">${foto(p)}<span><b>${esc(bonito(p.name))}</b><small class="num">${pesos(p.price)}</small></span></button>`; }).join('')}</div>
+    <div class="tk-mas" style="border:0">${ver < l.length ? `<button class="enlace" data-ac="cotTodas">Ver todas (${l.length})</button>` : ''}<button class="enlace" data-ac="cotModo">No se parece a ninguna</button></div>`;
+}
+AC.cotTodas = () => { C.todas = true; pintaRefs(); };
+AC.cotModo = () => { C = { ...C, manual: !C.manual, refs: [], tam: 0, det: 0, t: null, d: null, forma: '', med: {}, molde: '', g: 0, agua: 0 }; pintaCotizar(); };
+AC.cotRef = b => {
+  const id = b.dataset.v;
+  if (C.refs.includes(id)) C.refs = C.refs.filter(x => x !== id);
+  else if (C.refs.length === 3) { brindis('Ya elegiste 3. Quita una para cambiarla.', true); return; }
+  else C.refs = [...C.refs, id];
+  const rs = refsDe(C), cl = rs.map(p => claseDe(p.id));
+  C.med = {}; C.g = 0; C.agua = 0; C.molde = '';
+  if (rs.length) { C.t = Math.round(media(cl.map(x => x[0]))); C.d = Math.round(media(cl.map(x => x[1]))); C.forma = rs.filter(p => fichaDe(p)[2] === 'f').length * 2 >= rs.length ? 'forma' : 'plana'; }
+  else { C.t = null; C.d = null; C.forma = ''; }
+  pintaCotizar();
+};
+AC.cotTam = b => { C.tam = +b.dataset.v; C.med = {}; pintaCotizar(); };
+AC.cotDet = b => { C.det = +b.dataset.v; pintaCotizar(); };
 const listaCot = () => C.t !== null && C.d !== null && !!C.forma && !!C.uso;
 function pintaMolde() {
   if (!$('cotMolde')) return;
@@ -223,15 +299,16 @@ function pintaPrecio() {
   pintaMolde();
   const listo = listaCot();
   $('cotRes').hidden = false; $('cotBarra').hidden = !listo;
-  if (!listo) { $('cotRes').innerHTML = `<p class="vacio">${C.t === null ? 'Elige el tamaño para empezar.' : C.d === null ? 'Ahora elige la dificultad.' : !C.forma ? 'Falta decir cómo es por atrás.' : 'Falta decir si es pieza única.'}</p>`; return; }
+  if (!listo) { $('cotRes').innerHTML = `<p class="vacio">${C.t === null ? (C.manual ? 'Elige el tamaño para empezar.' : 'Elige una pieza que se parezca y te digo cuánto cotizar.') : C.d === null ? 'Ahora elige la dificultad.' : !C.forma ? 'Falta decir cómo es por atrás.' : 'Falta decir si es pieza única.'}</p>`; return; }
   const r = cotiza(C), l = parecidas(C.t, C.d), serie = C.uso === 'serie', fila = (a, b) => `<div class="fila"><span>${a}</span><span class="num">${b}</span></div>`;
   const abierto = $('cotRes').querySelector('details')?.open, comoOtra = cotiza({ ...C, uso: serie ? 'unica' : 'serie' }).total;
   $('cotBarra').innerHTML = `<span>${serie ? 'Primera vez' : 'Cobra'}</span><span class="num">${pesos(r.total)}</span>`;
   $('cotRes').innerHTML = `
     <div class="cobra"><span>${serie ? 'La primera vez, cobra' : 'Cobra'}</span><b class="num">${pesos(r.total)}</b>
+      ${r.margen ? `<p>Es una estimación: puede quedar entre <b class="num">${pesos(r.bajo)}</b> y <b class="num">${pesos(r.alto)}</b>.</p>` : ''}
       <p>No bajes de <b class="num">${pesos(Math.min(r.minimo, r.total))}</b>: ${serie ? 'es lo que gastas en hacerla, sin contar tu tiempo' : 'es tu material más tus horas'}.</p></div>
     <div class="dinero">${fila(`Anticipo para apartar (${antCot()}%)`, `<b>${pesos(parteDe(r.total, antCot()))}</b>`)}${fila('Restante al entregar', `<b>${pesos(r.total - parteDe(r.total, antCot()))}</b>`)}</div>
-    <h2>Lo que vas a gastar</h2>${tablaMaterial(r)}
+    <h2>${r.margen && !C.g && !C.agua ? 'Material aproximado' : 'Lo que vas a gastar'}</h2>${tablaMaterial(r)}
     <h2>De dónde sale el precio</h2>
     <div class="desglose">${r.filas.map(f => fila(f[0], pesos(Math.round(f[1])))).join('')}</div>
     <div class="despues"><h2>${serie ? 'Las siguientes' : 'Si te piden otra igual'}</h2>
@@ -242,14 +319,14 @@ function pintaPrecio() {
     <button class="btn btn-rojo btn-grande" data-ac="cotVende">Pasar a una venta</button>
     <button class="btn" data-ac="cotManda">Mandar cotización al cliente</button>
     ${serie ? '<button class="btn" data-ac="cotCatalogo">Agregar el modelo al catálogo</button>' : ''}
-    ${l.length ? `<details ${abierto ? 'open' : ''}><summary>Piezas parecidas de tu catálogo</summary>${l.sort((a, b) => a.price - b.price).map(p => `<div class="reng">${foto(p)}<span class="reng-tx">${esc(bonito(p.name))}</span><span class="reng-num num">${pesos(p.price)}</span></div>`).join('')}</details>` : ''}`;
+    ${l.length && C.manual ? `<details ${abierto ? 'open' : ''}><summary>Piezas parecidas de tu catálogo</summary>${l.sort((a, b) => a.price - b.price).map(p => `<div class="reng">${foto(p)}<span class="reng-tx">${esc(bonito(p.name))}</span><span class="reng-num num">${pesos(p.price)}</span></div>`).join('')}</details>` : ''}`;
 }
 AC.cotForma = b => { C.forma = b.dataset.v; C.molde = ''; delete C.med.g; pintaCotizar(); };
 AC.cotMol = b => { C.molde = b.dataset.v; pintaCotizar(); };
 AC.cotUso = b => { C.uso = b.dataset.v; pintaCotizar(); };
 AC.cotAnt = b => { C.ant = +b.dataset.v; pintaCotizar(); };
 AC.cotTot = b => { C.tot = +b.dataset.v; pintaCotizar(); };
-AC.cotCatalogo = () => { const r = cotiza({ ...C, pintado: false }); editor({ cat: 'Prostéticos', name: C.que.trim(), price: r.otra, costo: Math.round(r.silicon), clase: [C.t, C.d] }); };
+AC.cotCatalogo = () => { const r = cotiza({ ...C, pintado: false }); editor({ cat: 'Prostéticos', name: C.que.trim(), price: r.otra, costo: Math.round(r.silicon), clase: claseFinal() }); };
 AC.cotT = b => { C.t = +b.dataset.v; C.g = 0; C.agua = 0; C.med = {}; C.molde = ''; pintaCotizar(); };
 AC.cotD = b => { C.d = +b.dataset.v; pintaCotizar(); };
 AC.cotN = b => { C.n = Math.min(99, Math.max(1, C.n + +b.dataset.v)); pintaCotizar(); };
@@ -260,16 +337,18 @@ new IntersectionObserver(([x]) => $('cotBarra').classList.toggle('visto', x.isIn
 $('cotPasos').addEventListener('change', e => { const k = e.target.dataset.cot; if (k) { C[k] = e.target.checked; pintaPrecio(); } });
 $('cotPasos').addEventListener('input', e => {
   const x = e.target, n = num(x.value);
-  if (x.id === 'cotQue') { C.que = x.value; return; }
+  if (x.id === 'cotQue') { C.que = x.value; C.todas = false; pintaRefs(); return; }
   if (x.dataset.med) C.med[x.dataset.med] = n; else if (x.id === 'cotG') C.g = n; else if (x.id === 'cotAgua') C.agua = n; else if (x.id === 'cotOtro') C.moldeOtro = n; else return;
   pintaPrecio();
 });
 
-const cotTexto = () => [C.que.trim(), `${TAMANOS[C.t][0].toLowerCase()}, ${NIVELES[C.d][0].toLowerCase()}`, `${medidasDe(C).l} × ${medidasDe(C).a} cm`, 'molde: ' + NOMBRE_MOLDE(C)[tipoMolde(C, nums())], cuantos(C.n, 'pieza', 'piezas'), C.pintado && 'pintado', C.medida && 'a la medida', C.maq && 'con maquillaje y aplicación', C.urgente && 'urgente'].filter(Boolean).join(', ');
+// Cómo queda clasificada la nueva, ya con los cambios de tamaño y detalle
+const claseFinal = () => { const m = medidasDe(C), area = m.l * m.a, t = C.refs.length ? MEDIDAS.map((x, i) => [Math.abs(Math.log(area / (x[0] * x[1]))), i]).sort((a, b) => a[0] - b[0])[0][1] : C.t; return [t, Math.min(2, Math.max(0, C.d + C.det))]; };
+const cotTexto = () => [C.que.trim(), C.refs.length ? 'parecida a ' + refsDe(C).map(p => bonito(p.name)).join(' y ') + (C.tam ? ', ' + TAMS.find(x => x[0] === C.tam)[1].toLowerCase() : '') + (C.det ? ', ' + DETS.find(x => x[0] === C.det)[1].toLowerCase() : '') : `${TAMANOS[C.t][0].toLowerCase()}, ${NIVELES[C.d][0].toLowerCase()}`, `${medidasDe(C).l} × ${medidasDe(C).a} cm`, 'molde: ' + NOMBRE_MOLDE(C)[tipoMolde(C, nums())], cuantos(C.n, 'pieza', 'piezas'), C.pintado && 'pintado', C.medida && 'a la medida', C.maq && 'con maquillaje y aplicación', C.urgente && 'urgente'].filter(Boolean).join(', ');
 AC.cotVende = () => {
   const r = cotiza(C), p = E.productos.find(x => /personalizado/i.test(x.name));
   V.items.push({ pid: p ? p.id : 'personalizado', nombre: 'PROSTÉTICO PERSONALIZADO', cat: 'Servicios', precio: r.total, cant: 1, costo: r.material, pintado: false });
-  V.nota = [V.nota, cotTexto()].filter(Boolean).join('. ').slice(0, 200);
+  V.nota = [V.nota, cotTexto()].filter(Boolean).join('. ').slice(0, 300);
   if (!V.id) { V.plan = 'anticipo'; V.por = antCot(); V.anticipo = 0; }
   C = cotVacia(); guardaBorrador(); ir('vender'); $('ticket').classList.add('abierto');
 };

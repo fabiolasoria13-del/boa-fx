@@ -358,3 +358,10 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .lleva summary { cursor: pointer; padding: 8px 0; font-weight: 500; } .lleva details .nota { margin-top: 10px; }
 .moldes .carta { background: var(--fondo); }
 @media (max-width: 620px) { .moldes .cartas.tres { grid-template-columns: 1fr; } .medidas { grid-template-columns: 1fr 1fr; } }
+
+/* Piezas parecidas para estimar */
+.refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.refs .carta > span:last-child { padding: 8px 10px 10px; font-size: 15px; } .refs .foto { aspect-ratio: 1.15; }
+.afina { margin-top: 18px; } .afina:not([open]) { padding-block: 12px; }
+@media (max-width: 620px) { .refs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .refs .carta > span:last-child { font-size: 14px; } }
+#cotRefs { margin-top: 12px; }
