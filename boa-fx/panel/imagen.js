@@ -16,7 +16,9 @@ const aviso = () => E.calc.aviso ?? AVISO;
 const cargaImg = (src, cors) => new Promise(ok => {
   const i = new Image(), fin = x => { clearTimeout(t); ok(x); }, t = setTimeout(() => ok(null), cors ? 4000 : 15000);
   if (cors) i.crossOrigin = 'anonymous';
-  i.onload = () => fin(i); i.onerror = () => fin(null); i.src = src;
+  i.onload = () => fin(i); i.src = src;
+  // Si se cortó la conexión, lo intenta una vez más
+  let otra = true; i.onerror = () => { if (!otra) return fin(null); otra = false; setTimeout(() => { i.src = src + (src.includes('?') ? '&' : '?') + 'r=1'; }, 300); };
 });
 const letra = (peso, px) => `${peso} ${px}px Outfit, sans-serif`, cartel = px => `400 ${px}px "Bebas Neue", sans-serif`;
 function renglones(x, texto, ancho) {
@@ -185,58 +187,108 @@ async function hojaCotizacion() {
   return c;
 }
 
+// Foto de producto como polaroid, un poco chueca. (cx, cy) es el centro
+function polaroid(x, mini, cx, cy, lado, giro) {
+  const q = Math.min(mini.width, mini.height), b = lado * .065;
+  x.save(); x.translate(cx, cy); x.rotate(giro); x.fillStyle = IMG.marfil; x.fillRect(-lado / 2, -lado * .54, lado, lado * 1.1);
+  x.drawImage(mini, (mini.width - q) / 2, (mini.height - q) / 2, q, q, -lado / 2 + b, -lado * .54 + b, lado - b * 2, lado - b * 2); x.restore();
+}
+// Un renglón: nombre a la izquierda, precio a la derecha. Mide primero y pinta después
+const TX = 38;
+function mideFila(f, conFoto) {
+  const x = lapiz; x.font = letra(600, 40); const av = x.measureText(pesos(f.monto)).width;
+  x.font = letra(500, TX); f.l = renglones(x, f.nombre, IMG.an - IMG.m * 2 - conFoto - av - 40).slice(0, 2); f.alto = Math.max(80, f.l.length * 46 + 34); return f;
+}
+function pintaFila(x, f, y, alto, izq) {
+  const { m, an, marfil, gris } = IMG, y0 = y + alto / 2 - (f.l.length - 1) * 23 + 13;
+  x.fillStyle = f.suave ? gris : marfil; x.font = letra(500, TX); f.l.forEach((t, i) => x.fillText(t, m + izq, y0 + i * 46));
+  x.font = letra(600, 40); if (!f.suave) x.fillStyle = '#fff'; derecha(x, pesos(f.monto), an - m, y0);
+}
+
+// El recibo. Si los productos no caben con aire, en esta hoja va el resumen y la lista completa va en las siguientes: nunca se esconde nada.
 async function hojaCompra(v) {
   await todasLetras();
-  const url = i => { const p = E.productos.find(p => p.id === i.pid), u = p && ((p.images && p.images[0]) || p.image); return !u ? '' : u.startsWith('imagenes/') ? '/' + u.replace(/\.(png|jpe?g)$/i, '.webp') : u.replace('/image/upload/v', '/image/upload/f_jpg,q_auto:best,w_300/v'); };
+  const url = i => { const p = E.productos.find(p => p.id === i.pid), u = p && ((p.images && p.images[0]) || p.image); return !u ? '' : u.startsWith('imagenes/') ? '/' + u.replace(/\.(png|jpe?g)$/i, '.webp') : u.replace('/image/upload/v', '/image/upload/f_jpg,q_auto:best,w_400/v'); };
   const { m, an, marfil, gris } = IMG, util = an - m * 2, k = cuentas(v), ab = abonosDe(v), x0 = lapiz;
-  let filas = [...(v.items || []).map(i => ({ nombre: `${i.cant > 1 ? i.cant + ' × ' : ''}${corto(nombreItem(i))}`, monto: i.precio * i.cant, img: url(i) })), ...(v.extras || []).map(e => ({ nombre: e.nombre, monto: e.monto }))];
-  const cola = [...(v.descuento ? [{ nombre: 'Descuento', monto: -v.descuento, suave: true }] : []), ...(ab.length > 1 ? ab.map((a, n) => ({ nombre: `${nombreAbono(n, k.resta, ab.length)}, ${fechaLarga(a.fecha).replace(/ de \d+$/, '')}, ${(PAGOS[a.pago] || a.pago).toLowerCase()}`, monto: a.monto, suave: true })) : [])];
-  const mide = f => { x0.font = letra(600, 40); const av = x0.measureText(pesos(f.monto)).width; x0.font = letra(500, 38); f.l = renglones(x0, f.nombre, util - (f.img ? 122 : 0) - av - 36).slice(0, 2); f.alto = Math.max(f.img ? 118 : 78, f.l.length * 46 + 30); return f; };
-  let titulo = k.resta ? 'APARTADO' : 'GRACIAS', tam = cabe(x0, titulo, util + 6, 380), grande = true;
+  const prods = (v.items || []).map(i => ({ nombre: `${i.cant > 1 ? i.cant + ' × ' : ''}${corto(nombreItem(i))}`, monto: i.precio * i.cant, img: url(i) })), extras = (v.extras || []).map(e => ({ nombre: e.nombre, monto: e.monto }));
+  const desc = v.descuento ? [{ nombre: 'Descuento', monto: -v.descuento, suave: true }] : [];
+  const pagos = ab.length > 1 ? ab.map((a, n) => ({ nombre: `${nombreAbono(n, k.resta, ab.length)}, ${fechaLarga(a.fecha).replace(/ de \d+$/, '')}, ${(PAGOS[a.pago] || a.pago).toLowerCase()}`, monto: a.monto, suave: true })) : [];
+  const [foto, logo, ...minis] = await Promise.all([cargaImg('/panel/poster-compra.jpg'), cargaImg('/panel/logo-estudio.png'), ...prods.map(f => f.img ? cargaImg(f.img, true) : null)]);
+  prods.forEach((f, n) => { f.mini = minis[n]; });
   // Cuándo y dónde se entrega. Las ventas de antes no guardaban el día: en esas no se inventa nada.
   const cuando = cuandoEntrega(v) || (v.entDia === '' ? 'Día por confirmar' : ''), donde = entregaDe(v) && [entregaDe(v), v.lugar].filter(Boolean).join(': '), info = [];
   const pon = (t, font, h, color) => { x0.font = font; renglones(x0, t, util).forEach(l => info.push({ t: l, font, h, color })); };
   if (donde) { pon(v.entrega === 'paqueteria' ? 'TU ENVÍO' : 'TU ENTREGA', cartel(46), 50, '#FF5B50'); if (cuando) pon(cuando, letra(600, 50), 58, '#fff'); pon(donde, letra(400, 36), 48, marfil); }
   if (v.cliente) pon(`Para ${v.cliente}`, letra(400, 34), 46, gris);
-  const altoInf = info.reduce((n, l) => n + l.h, 0);
-  const conPareja = ab.length > 0, abajo = 90 + 200 + 24 + (conPareja ? 188 : 0) + 26, corta = 480 + altoInf + 26;
-  let minimo = 430 + tam * .72 + altoInf + 90;
-  [...filas, ...cola].forEach(mide);
-  const suma = () => [...filas, ...cola].reduce((s, f) => s + f.alto, 0);
-  // Con muchos productos el título se hace de un solo renglón
-  if (minimo + suma() + abajo > TOPE) { grande = false; titulo = k.resta ? 'PEDIDO APARTADO' : 'GRACIAS POR TU COMPRA'; tam = cabe(x0, titulo, util + 6, 300); minimo = corta; }
-  // Una compra enorme no puede hacer la hoja infinita: lo que no cabe se junta en un renglón
-  if (minimo + suma() + abajo > TOPE) {
-    const fuera = []; while (filas.length > 1 && minimo + suma() + 78 + abajo > TOPE) fuera.unshift(filas.pop());
-    filas.push(mide({ nombre: `Y ${cuantos(fuera.length, 'producto más', 'productos más')}`, monto: red(fuera.reduce((s, f) => s + f.monto, 0)) }));
+  const altoInf = info.reduce((n, l) => n + l.h, 0), conPareja = ab.length > 0, abajo = 90 + 200 + 24 + (conPareja ? 188 : 0) + 26;
+  let titulo = k.resta ? 'APARTADO' : 'GRACIAS', tam = cabe(x0, titulo, util + 6, 380), minimo = 430 + tam * .72 + altoInf + 90, corta = false;
+  const FOTO = 122, suma = l => l.reduce((n, f) => n + f.alto, 0);
+  prods.forEach(f => { mideFila(f, f.mini ? FOTO : 0); if (f.mini) f.alto = Math.max(122, f.alto); }); [...extras, ...desc, ...pagos].forEach(f => mideFila(f, 0));
+  let filas = [...prods, ...extras, ...desc, ...pagos], tira = 0;
+  // Si falta poquito para que quepa, el título va en un renglón y todo queda en una sola hoja
+  if (minimo + 60 + suma(filas) + abajo > TOPE) {
+    const t = k.resta ? 'PEDIDO APARTADO' : 'GRACIAS POR TU COMPRA', q = cabe(x0, t, util + 6, 380), min = 370 + q * .72 + altoInf + 60;
+    if (min + suma(filas) + abajo <= TOPE) { titulo = t; tam = q; minimo = min; corta = true; }
   }
-  const [foto, logo, ...minis] = await Promise.all([cargaImg('/panel/poster-compra.jpg'), cargaImg('/panel/logo-estudio.png'), ...filas.map(f => f.img ? cargaImg(f.img, true) : null)]);
-  const arriba = Math.max(minimo, Math.min(minimo + (grande ? 200 : 120), TOPE - suma() - abajo));      // si hay lugar, que se le vea la cara
-  const alto = Math.max(1350, Math.ceil(arriba + suma() + abajo)), [c, x] = hojaNueva(alto);
-  const yFr = alto - 90 - 212, yPar = yFr - 40 - 160, yFil = (conPareja ? yPar : yFr) - 34 - suma(), yInf = yFil - 24 - altoInf, yTit = yInf - (grande && !k.resta ? 106 : 34);
+  const aparte = !corta && minimo + 60 + suma(filas) + abajo > TOPE, piezas = (v.items || []).reduce((n, i) => n + i.cant, 0);
+  if (aparte) {
+    const total = l => red(l.reduce((n, f) => n + f.monto, 0)), cabeAqui = () => minimo + suma(filas) + tira + abajo <= TOPE;
+    const res = mideFila({ nombre: cuantos(piezas, 'producto', 'productos'), monto: total(prods) }, 0), junto = extras.length > 1 ? [mideFila({ nombre: 'Extras', monto: total(extras) }, 0)] : extras;
+    tira = prods.some(f => f.mini) ? 156 : 0; filas = [res, ...junto, ...desc, ...pagos];
+    if (!cabeAqui()) tira = 0;
+    if (!cabeAqui()) filas = [res, ...junto, ...desc];      // los pagos se ven uno por uno en la otra hoja
+  }
+  const arriba = Math.max(minimo, Math.min(minimo + 200, TOPE - suma(filas) - tira - abajo)), alto = Math.max(1350, Math.ceil(arriba + suma(filas) + tira + abajo)), [c, x] = hojaNueva(alto);
+  const yFr = alto - 90 - 212, yPar = yFr - 40 - 160, yFil = (conPareja ? yPar : yFr) - 34 - suma(filas) - tira, yInf = yFil - 24 - altoInf, yTit = yInf - (k.resta || corta ? 34 : 106), techo = yTit - tam * .72;
   const ancho = Math.min(1080, Math.max(900, yTit * 1.25)); fotoFondo(x, foto, an - ancho + 40, yTit > 620 ? 10 : -40, ancho, yTit + 70); fondoTextura(x, alto);
   marca(x, logo);
   titular(x, titulo, tam, yTit);
-  if (grande) {
-    if (k.resta) etiqueta(x, 'TU PEDIDO ESTÁ', m, yTit - tam * .72 - 8, 78); else { x.font = cartel(78); etiqueta(x, 'POR TU COMPRA', an - m - x.measureText('POR TU COMPRA').width - 70, yTit + 52, 78); }
-    if (yTit - tam * .72 > 465) sello(x, k.resta ? ['ANTICIPO', 'RECIBIDO'] : ['PAGADO'], k.resta ? 232 : 236, k.resta ? 372 : Math.min(400, yTit - tam * .72 - 118), k.resta ? 76 : 104);
-  }
+  if (corta) ; else if (k.resta) etiqueta(x, 'TU PEDIDO ESTÁ', m, techo - 8, 78); else { x.font = cartel(78); etiqueta(x, 'POR TU COMPRA', an - m - x.measureText('POR TU COMPRA').width - 70, yTit + 52, 78); }
+  if (!corta && techo > (k.resta ? 590 : 465)) sello(x, k.resta ? ['ANTICIPO', 'RECIBIDO'] : ['PAGADO'], k.resta ? 232 : 236, k.resta ? 372 : Math.min(400, techo - 118), k.resta ? 76 : 104);
   let y = yInf; info.forEach(l => { y += l.h; x.fillStyle = l.color; x.font = l.font; x.fillText(l.t, m, y - 11); });
   y = yFil;
-  [...filas, ...cola].forEach((f, n) => {
-    const mini = minis[n], izq = mini ? 122 : 0;
+  filas.forEach((f, n) => {
     raya(x, y, n + 1);
-    // Foto como polaroid, un poco chueca
-    if (mini) { const q = Math.min(mini.width, mini.height); x.save(); x.translate(m + 50, y + f.alto / 2); x.rotate(n % 2 ? .055 : -.06); x.fillStyle = marfil; x.fillRect(-46, -50, 92, 102); x.drawImage(mini, (mini.width - q) / 2, (mini.height - q) / 2, q, q, -40, -44, 80, 80); x.restore(); }
-    const y0 = y + f.alto / 2 - (f.l.length - 1) * 23 + 13;
-    x.fillStyle = f.suave ? gris : marfil; x.font = letra(500, 38); f.l.forEach((t, i) => x.fillText(t, m + izq, y0 + i * 46));
-    x.font = letra(600, 40); if (!f.suave) x.fillStyle = '#fff'; derecha(x, pesos(f.monto), an - m, y0);
-    y += f.alto;
+    if (f.mini) polaroid(x, f.mini, m + 50, y + f.alto / 2, 94, n % 2 ? .055 : -.06);
+    pintaFila(x, f, y, f.alto, f.mini ? FOTO : 0); y += f.alto;
+    if (!n && tira) {      // muestra de los productos, una junto a otra
+      const con = prods.filter(p => p.mini), van = con.slice(0, con.length > 6 ? 5 : 6), faltan = prods.length - van.length;
+      van.forEach((p, i) => polaroid(x, p.mini, m + 66 + i * 160, y + 62, 122, i % 2 ? .05 : -.05));
+      if (faltan) { x.fillStyle = marfil; x.font = cartel(84); x.textAlign = 'center'; x.fillText(`+${faltan}`, m + 66 + van.length * 160, y + 92); x.textAlign = 'left'; }
+      y += tira;
+    }
   });
   if (conPareja) pareja(x, yPar, [{ et: 'Total', valor: pesos(k.total) }, ab.length === 1 ? { et: 'Anticipo', valor: pesos(ab[0].monto), sub: `${PAGOS[ab[0].pago] || ab[0].pago}, ${fechaLarga(ab[0].fecha).replace(/ de \d+$/, '')}` } : { et: 'Ya pagaste', valor: pesos(k.pagado), sub: `En ${ab.length} pagos` }]);
   franja(x, yFr, 200, k.resta ? { et: 'RESTANTE', sub: 'Falta por pagar', valor: pesos(k.resta) } : conPareja ? { et: 'RESTANTE', sub: 'Pagado completo', valor: '$0', color: 'marfil' } : { et: 'TOTAL PAGADO', sub: PAGOS[v.pago] || v.pago, valor: pesos(k.total), color: 'marfil' });
   pie(x, alto);
-  return c;
+  return [c, ...(aparte ? hojasProductos(prods, [...extras, ...desc], filas.includes(pagos[0]) ? [] : pagos, k.total, logo, piezas) : [])];
+}
+
+// La lista completa, con fotos grandes. Se reparte pareja entre las hojas que hagan falta
+function hojasProductos(prods, otros, pagos, total, logo, piezas) {
+  const { m, an, marfil, gris } = IMG, util = an - m * 2, INI = 590, PIE = 110, CIERRE = 130, suma = l => l.reduce((n, f) => n + f.alto, 0), hojas = [];
+  const todas = [...prods, ...otros, ...pagos]; prods.forEach(f => { f.alto = 136; mideFila(f, f.mini ? 156 : 0); f.alto = Math.max(136, f.alto); });
+  const caben = TOPE - INI - PIE - CIERRE, partes = Math.max(1, Math.ceil(suma(todas) / caben)), meta = suma(todas) / partes;
+  let act = [], van = 0;
+  todas.forEach(f => { if (act.length && (suma(act) + f.alto > caben || (van + f.alto / 2 > meta * (hojas.length + 1) && hojas.length < partes - 1))) { hojas.push(act); act = []; } act.push(f); van += f.alto; });
+  hojas.push(act);
+  return hojas.map((l, h) => {
+    const fin = h === hojas.length - 1 ? CIERRE : 0, base = suma(l), nFotos = l.filter(f => f.mini).length;
+    // Con pocos productos las fotos crecen para llenar la hoja
+    const extra = nFotos ? Math.max(0, Math.min(64, (1350 - INI - PIE - fin - base) / nFotos)) : 0, lado = 108 + extra * .8, alto = Math.max(1350, Math.ceil(INI + base + extra * nFotos + fin + PIE)), [c, x] = hojaNueva(alto);
+    fondoTextura(x, alto); marca(x, logo);
+    const tam = cabe(x, 'TU PEDIDO', util, 330); titular(x, 'TU PEDIDO', tam, 300 + tam * .72);
+    const nota = hojas.length > 1 ? `Hoja ${h + 1} de ${hojas.length}` : cuantos(piezas, 'producto', 'productos'); x.fillStyle = gris; x.font = letra(500, 36); derecha(x, nota, an - m, 130);
+    let y = INI;
+    l.forEach((f, n) => {
+      const a = f.alto + (f.mini ? extra : 0), izq = f.mini ? lado + 40 : 0; mideFila(f, izq);
+      raya(x, y, n + 1); if (f.mini) polaroid(x, f.mini, m + lado / 2 + 4, y + a / 2, lado, n % 2 ? .05 : -.05);
+      pintaFila(x, f, y, a, izq); f.alto = a; y += a;
+    });
+    if (fin) { raya(x, y, 40); x.fillStyle = marfil; x.font = cartel(84); x.fillText('TOTAL', m, y + 92); x.fillStyle = '#fff'; x.font = cartel(104); derecha(x, pesos(total), an - m, y + 98); }
+    pie(x, alto); c.que = 'productos';
+    return c;
+  });
 }
 
 // Las normas en su propia hoja. El título sale del primer renglón del aviso y cada párrafo lleva un encabezado según de qué habla.
@@ -273,7 +325,7 @@ async function hojaNormas() {
 }
 const hojas = async l => (await Promise.all(l)).filter(Boolean);
 const imagenCotizacion = () => hojas([hojaCotizacion()]);      // las políticas solo van con la venta
-const imagenCompra = v => hojas([hojaCompra(v), hojaNormas()]);
+const imagenCompra = async v => { const [a, n] = await Promise.all([hojaCompra(v), hojaNormas()]); if (n) n.que = 'normas'; return [...a, n].filter(Boolean); };
 
 // ---- Vista previa y envío ----
 let lista = null;      // { paginas: [{ jpg, png, nombre }] } ya hechas: el celular solo deja compartir en el momento del toque
@@ -286,15 +338,15 @@ async function muestraImagen(hacer, nombre, titulo) {
   ventana(`<h2>${titulo}</h2><p class="vacio" id="imgEspera">Haciendo la imagen…</p>`);
   try {
     const cs = await hacer(), celu = matchMedia('(pointer: coarse)').matches;
-    const paginas = await Promise.all(cs.map(async (c, i) => ({ nombre: `${nombre}${i ? '-normas' : ''}`, jpg: await aBlob(c, 'image/jpeg'), png: null })));
+    const paginas = await Promise.all(cs.map(async (c, i) => ({ que: c.que, nombre: `${nombre}${c.que ? `-${i + 1}-${c.que}` : ''}`, jpg: await aBlob(c, 'image/jpeg'), png: null })));
     if (turno !== turnoImg || !$('dlg').open || !$('imgEspera')) return;   // cerró la ventana o pidió otra
     lista = { paginas };
     // La copia para el portapapeles pesa más y tarda: se va haciendo mientras ella ve la imagen
     if (!celu) paginas.forEach((p, i) => { p.png = aBlob(cs[i], 'image/png'); p.png.catch(() => {}); });
     const celular = celu && navigator.canShare?.({ files: archivos() }), urls = paginas.map(p => URL.createObjectURL(p.jpg)), que = titulo.split(' ')[0].toLowerCase();
-    ventana(`<h2>${titulo}</h2><div class="previas">${urls.map((u, i) => `<img class="previa" src="${u}" alt="${i ? 'Normas de entrega' : titulo}">`).join('')}</div>
-      ${celular ? `<button class="btn btn-rojo btn-grande" data-ac="imgComparte">Mandar al cliente</button><p class="nota">Elige WhatsApp y luego el chat. ${paginas.length > 1 ? 'Se van las dos hojas juntas. ' : ''}Para que llegue con toda la calidad, toca <b>HD</b> arriba antes de enviar.</p>`
-      : `<div class="${paginas.length > 1 ? 'par' : 'dl'}">${paginas.map((p, i) => `<button class="btn btn-rojo btn-grande" data-ac="imgCopia" data-n="${i}">${paginas.length > 1 ? `${i + 1}. ` : ''}Copiar ${i ? 'normas' : que}</button>`).join('')}</div><p class="nota" id="imgDice">${paginas.length > 1 ? 'Copia una hoja, pégala en el chat con Cmd + V y luego haz lo mismo con la otra.' : 'Cópiala y pégala en el chat con Cmd + V.'}</p><a class="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener">Abrir WhatsApp</a>`}
+    ventana(`<h2>${titulo}</h2><div class="previas">${urls.map((u, i) => `<img class="previa" src="${u}" alt="${paginas[i].que || titulo}">`).join('')}</div>
+      ${celular ? `<button class="btn btn-rojo btn-grande" data-ac="imgComparte">Mandar al cliente</button><p class="nota">Elige WhatsApp y luego el chat. ${paginas.length > 1 ? `Se van las ${paginas.length} hojas juntas. ` : ''}Para que llegue con toda la calidad, toca <b>HD</b> arriba antes de enviar.</p>`
+      : `<div class="${paginas.length > 1 ? 'par' : 'dl'}">${paginas.map((p, i) => `<button class="btn btn-rojo btn-grande" data-ac="imgCopia" data-n="${i}">${paginas.length > 1 ? `${i + 1}. ` : ''}Copiar ${p.que || que}</button>`).join('')}</div><p class="nota" id="imgDice">${paginas.length > 1 ? 'Copia una hoja, pégala en el chat con Cmd + V y luego haz lo mismo con las demás.' : 'Cópiala y pégala en el chat con Cmd + V.'}</p><a class="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener">Abrir WhatsApp</a>`}
       ${nombre.startsWith('compra') ? '<div class="par"><button class="btn" data-ac="avisoEdita">Cambiar normas</button><button class="btn" data-ac="imgBaja">Descargar</button></div>' : '<button class="btn" data-ac="imgBaja">Descargar</button>'}
       <button class="btn" data-ac="cierra">Cerrar</button>`);
     $('dlg').addEventListener('close', () => urls.forEach(u => URL.revokeObjectURL(u)), { once: true });
@@ -306,7 +358,7 @@ AC.imgComparte = async () => {
   catch (e) { if (e.name !== 'AbortError') brindis('No se pudo abrir WhatsApp. Usa «Descargar» y mándala desde tus fotos.', true); }
 };
 AC.avisoEdita = () => {
-  ventana(`<form id="fAviso" class="dl"><h2>Normas para tus clientes</h2><p>Van en la segunda hoja del recibo de cada venta. El primer renglón sale como título.</p>
+  ventana(`<form id="fAviso" class="dl"><h2>Normas para tus clientes</h2><p>Van en la última hoja del recibo de cada venta. El primer renglón sale como título.</p>
     <textarea id="faTxt" rows="13" maxlength="2000" aria-label="Normas">${esc(aviso())}</textarea>
     <button class="btn btn-rojo btn-grande">Guardar normas</button><div class="par"><button type="button" class="btn" data-ac="avisoOriginal">Poner el original</button><button type="button" class="btn" data-ac="avisoVuelve">Cancelar</button></div></form>`);
   $('fAviso').onsubmit = async e => {
@@ -320,7 +372,7 @@ AC.imgCopia = async b => {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': lista.paginas[b.dataset.n].png })]);
     b.classList.remove('btn-rojo'); b.textContent = '✓ Copiada'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar otra vez'; }, 4000);
-    $('imgDice').textContent = 'Copiada. Pégala en el chat con Cmd + V.' + (lista.paginas.length > 1 ? ' Luego copia la otra hoja.' : '');
+    $('imgDice').textContent = 'Copiada. Pégala en el chat con Cmd + V.' + (lista.paginas.length > 1 ? ' Luego copia la siguiente hoja.' : '');
   } catch (e) { brindis('Este navegador no dejó copiarla. Usa «Descargar».', true); }
 };
 AC.imgBaja = () => lista.paginas.forEach((p, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(p.jpg); a.download = p.nombre + '.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, i * 500));
