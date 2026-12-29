@@ -13,14 +13,67 @@ function pintaInicio() {
   if (faltan) pend.push(`<button class="pend" data-ac="irCostos"><span><b>Falta el costo de ${cuantos(faltan, 'producto que vendiste', 'productos que vendiste')} este mes</b><small>Ponlo para ver tu ganancia real</small></span></button>`);
   $('iniPend').innerHTML = pend.join('');
 
-  const m = mesDe(hoy()), r = delMes(m), a = resumen(mesMas(m, -1) + '-01', `${mesMas(m, -1)}-${hoy().slice(8)}`), p = porCiento(r.vendido, a.vendido);
   $('iniHoy').innerHTML = !E.listo.ventas ? '<p class="vacio">Cargando ventas…</p>' : `<div class="fila"><h2>Hoy</h2><b class="grande num">${pesos(deHoy.reduce((s, v) => s + cuentas(v).total, 0))}</b></div>
     ${deHoy.length ? deHoy.sort((x, y) => (y.creada || '').localeCompare(x.creada || '')).slice(0, 5).map(v => `<button class="reng" data-ac="verVenta" data-id="${esc(v.id)}"><span class="reng-tx">${esc(textoVenta(v))}<small>${esc([v.hora, PAGOS[v.pago]].filter(Boolean).join(' · '))}</small></span><span class="reng-num num">${pesos(cuentas(v).total)}</span></button>`).join('') + (deHoy.length > 5 ? '<button class="enlace" data-ac="ir" data-sec="ventas">Ver todas</button>' : '') : '<p class="nota">Aquí van a salir las ventas del día.</p>'}`;
-  $('iniMes').innerHTML = !E.listo.ventas || !E.listo.gastos || !E.listo.costos ? '' : `<div class="fila"><h2>${bonito(mesNombre(m))}</h2><b class="grande num">${pesos(r.vendido)}</b></div>
-    <p>${r.gana < 0 ? 'Vas perdiendo' : 'Llevas ganados'} <b class="num">${pesos(Math.round(Math.abs(r.gana)))}</b>${faltan ? ', sin contar los costos que faltan' : ''}.</p>
-    ${p === null ? '' : `<p>${p === 0 ? 'Vas igual' : `<span class="${p > 0 ? 'mejor' : 'peor'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`} contra los mismos días de ${mesNombre(mesMas(m, -1))}.</p>`}
-    <button class="btn" data-ac="ir" data-sec="ganancias">Ver ganancias</button>`;
+  pintaPieza(); pintaMeta(faltan); pintaSemana();
 }
+
+// Cada día sale una pieza distinta del catálogo, de las grandes
+function pintaPieza() {
+  const l = E.productos.filter(p => (claseDe(p.id) || [0])[0] === 3 && (p.image || p.images?.length)).sort((a, b) => a.id.localeCompare(b.id));
+  if (!l.length || $('iniPieza').dataset.dia === hoy() + l.length) return;
+  const p = l[Math.floor(Date.now() / 864e5) % l.length];
+  $('iniPieza').dataset.dia = hoy() + l.length;
+  $('iniPieza').innerHTML = foto(p, 'x').replace('w_400', 'w_1000').replace('loading="lazy"', '') + `<span class="pieza-nom">${esc(bonito(p.name))}</span>`;
+}
+
+// ---- Meta y ánimo: siempre con números reales ----
+// Si no ha puesto meta, la meta es alcanzar el mes anterior
+function metaMes() {
+  const m = mesDe(hoy()), ant = delMes(mesMas(m, -1)).vendido;
+  return E.calc.meta ? { n: E.calc.meta, suya: true } : { n: ant, suya: false };
+}
+// Lo que se gastó es una inversión que se va recuperando con las ventas
+const recuperado = r => { const inv = red(r.costo + r.gastos); return { inv, por: inv ? Math.min(100, Math.floor(r.vendido / inv * 100)) : 100, falta: Math.round(Math.max(0, inv - r.vendido)) }; };
+function animo(r, meta) {
+  const d = new Date(), quedan = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
+  if (!r.n) return 'La primera venta del mes es la que arranca todo. Vamos por ella.';
+  if (meta.n && r.vendido >= meta.n) return meta.suya ? `¡Meta cumplida! Ya vas ${pesos(Math.round(r.vendido - meta.n))} arriba.` : `¡Ya superaste a ${mesNombre(mesMas(mesDe(hoy()), -1))}! Es buen momento para ponerte una meta más grande.`;
+  const f = Math.round(meta.n - r.vendido);
+  if (!meta.n) return `Ya llevas ${cuantos(r.n, 'venta', 'ventas')} este mes. Ponte una meta y mira cómo avanzas.`;
+  if (quedan === 1) return `Último día del mes. Te faltan ${pesos(f)}, y lo que vendas hoy todavía cuenta.`;
+  // Solo se dice cuánto falta al día si es alcanzable: no más que su mejor día del mes
+  const dias = {};
+  r.ventas.forEach(v => { dias[v.fecha] = (dias[v.fecha] || 0) + cuentas(v).total; });
+  if (f / quedan > Math.max(...Object.values(dias))) return `Ya llevas ${cuantos(r.n, 'venta', 'ventas')} y cada una suma. Vamos por la siguiente.`;
+  return `${r.vendido / meta.n >= .75 ? '¡Ya casi! Te faltan' : 'Vas sumando. Te faltan'} ${pesos(f)}: son ${pesos(Math.ceil(f / quedan))} al día.`;
+}
+function pintaMeta(faltan) {
+  if (!E.listo.ventas || !E.listo.gastos || !E.listo.costos) { $('iniMes').innerHTML = '<p class="vacio">Cargando…</p>'; return; }
+  const m = mesDe(hoy()), r = delMes(m), t = metaMes(), k = recuperado(r);
+  $('iniMes').innerHTML = `<div class="fila"><h2>Lo que llevas en ${mesNombre(m)}</h2><button class="enlace" data-ac="ponMeta">${t.suya ? 'Cambiar meta' : 'Ponerme una meta'}</button></div>
+    <div class="cifra">${pesos(Math.round(r.vendido))}</div>
+    ${t.n ? `<div><div class="avance"><i style="width:${Math.min(100, r.vendido / t.n * 100)}%"></i></div><div class="fila" style="margin-top:8px"><span class="nota">${Math.floor(r.vendido / t.n * 100)}%</span><span class="nota">${t.suya ? 'Tu meta' : 'Lo que vendiste en ' + mesNombre(mesMas(m, -1))}: ${pesos(Math.round(t.n))}</span></div></div>` : ''}
+    <p class="animo">${animo(r, t)}</p>
+    ${r.gana < 0 ? `<div class="recupera"><div class="fila"><span>Tu inversión del mes</span><b class="num">${pesos(Math.round(k.inv))}</b></div><div class="avance" style="--c:var(--ganado)"><i style="width:${k.por}%"></i></div><p>Ya recuperaste el ${k.por}%. Después de ${pesos(k.falta)} más, empieza tu ganancia.</p></div>`
+    : `<div class="trio"><div class="dato"><b class="num">${pesos(Math.round(r.gana))}</b><span>${faltan ? 'ganancia, faltan costos' : 'ganancia'}</span></div><div class="dato"><b class="num">${r.n}</b><span>${r.n === 1 ? 'venta' : 'ventas'}</span></div><div class="dato"><b class="num">${r.n ? pesos(Math.round(r.vendido / r.n)) : '$0'}</b><span>por venta</span></div></div>`}
+    <button class="btn" data-ac="ir" data-sec="ganancias">Ver cómo va el negocio</button>`;
+}
+function pintaSemana() {
+  if (!E.listo.ventas) { $('iniSemana').innerHTML = ''; return; }
+  const ds = Array.from({ length: 7 }, (_, i) => { const x = new Date(); x.setHours(12); x.setDate(x.getDate() - 6 + i); const f = isoDe(x); return { f, d: DIAS[x.getDay()].slice(0, 3), $: E.ventas.filter(v => v.fecha === f).reduce((s, v) => s + cuentas(v).total, 0) }; });
+  const alto = Math.max(1, ...ds.map(x => x.$)), corto = n => n >= 1000 ? '$' + (n / 1000).toFixed(n >= 9950 ? 0 : 1).replace('.0', '') + 'k' : pesos(Math.round(n));
+  $('iniSemana').innerHTML = `<div class="fila"><h2>Últimos 7 días</h2><b class="grande num">${pesos(Math.round(ds.reduce((s, x) => s + x.$, 0)))}</b></div>
+    <div class="semana">${ds.map(x => `<div class="${x.f === hoy() ? 'hoyes' : ''}" title="${esc(diaNombre(x.f))}: ${pesos(x.$)}">${x.$ ? corto(x.$) : ''}<i class="${x.$ ? '' : 'cero'}" style="height:${x.$ / alto * 62}%"></i>${x.f === hoy() ? 'hoy' : x.d}</div>`).join('')}</div>`;
+}
+AC.ponMeta = () => {
+  const ant = Math.round(delMes(mesMas(mesDe(hoy()), -1)).vendido);
+  ventana(`<form id="fMeta" class="dl"><h2>Tu meta de ventas al mes</h2>${ant ? `<p>El mes pasado vendiste <b class="num">${pesos(ant)}</b>.</p>` : ''}
+    <label>¿Cuánto quieres vender?<span class="pesos"><input id="fmMonto" inputmode="decimal" required value="${E.calc.meta || ''}"></span></label>
+    <div class="par"><button type="button" class="btn" data-ac="cierra">Cancelar</button><button class="btn btn-rojo">Guardar meta</button></div></form>`);
+  $('fmMonto').focus();
+  $('fMeta').onsubmit = async e => { e.preventDefault(); const n = num($('fmMonto').value); if (!n) { brindis('Escribe cuánto quieres vender.', true); return; } if (await guardar(db.collection('negocio').doc('calculadora').set({ meta: n }, { merge: true }))) { $('dlg').close(); brindis('Meta guardada. ¡Vamos por ella!'); } };
+};
 // Sin escribir nada salen los más vendidos; al escribir, lo que coincide
 function pintaAtajos() {
   const q = sinAcentos($('iniBusca').value.trim()), veces = {};

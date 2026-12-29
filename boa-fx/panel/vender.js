@@ -182,8 +182,11 @@ AC.registra = async b => {
   if (antes) { E.mes = mesDe(datos.fecha); brindis('Venta corregida'); ir('ventas'); return; }
   pinta();
   ultimaVenta = datos;
-  ventana(`<div class="listo dl"><h2>Venta registrada</h2><div class="total"><b>${pesos(c.total)}</b></div>${cambio ? `<p>Dale <b class="num">${pesos(cambio)}</b> de cambio</p>` : ''}
+  ventana(`<div class="listo dl"><h2>Venta registrada</h2><div class="total"><b>${pesos(c.total)}</b></div><p class="animo" id="vaHoy"></p>${cambio ? `<p>Dale <b class="num">${pesos(cambio)}</b> de cambio</p>` : ''}
     <button class="btn btn-rojo btn-grande" data-ac="cierra">Hacer otra venta</button><button class="btn" data-ac="recibo">Mandar recibo por WhatsApp</button></div>`);
+  // La venta puede tardar un instante en volver de Firestore: se cuenta si aún no está
+  const deHoy = E.ventas.filter(v => v.fecha === hoy()), esta = deHoy.some(v => v.creada === datos.creada) || datos.fecha !== hoy();
+  $('vaHoy').textContent = datos.fecha === hoy() ? `¡Bien hecho! Hoy ya llevas ${pesos(deHoy.reduce((s, v) => s + cuentas(v).total, esta ? 0 : c.total))}.` : '¡Bien hecho! Una más para tu mes.';
 };
 
 let ultimaVenta = null;

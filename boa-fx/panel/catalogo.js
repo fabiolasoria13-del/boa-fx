@@ -6,7 +6,7 @@ AC.catCat = b => { catCat = b.dataset.v; soloSinCosto = false; pintaCatalogo(); 
 AC.sinCosto = () => { soloSinCosto = !soloSinCosto; catCat = ''; pintaCatalogo(); };
 AC.irCostos = () => { soloSinCosto = true; catCat = ''; $('catBusca').value = ''; ir('catalogo'); };
 
-const textoGana = (precio, costo) => costo == null ? '' : precio >= costo ? `Ganas <b class="num">${pesos(precio - costo)}</b>` : `<span class="peor">Pierdes ${pesos(costo - precio)}</span>`;
+const textoGana = (precio, costo) => costo == null ? '' : precio >= costo ? `Ganas <b class="num">${pesos(precio - costo)}</b>` : `<span class="peor">Súbele ${pesos(costo - precio)} para cubrir tu costo</span>`;
 
 function pintaCatalogo() {
   // Si se está escribiendo un precio en la lista, no se redibuja

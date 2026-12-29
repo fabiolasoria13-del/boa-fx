@@ -60,18 +60,16 @@
     <!-- INICIO -->
     <section id="sec-inicio" class="sec" hidden>
       <div class="portada">
-        <p id="iniSaludo"></p>
-        <h1 id="iniTitulo">¿Qué vendiste hoy?</h1>
-        <input type="search" id="iniBusca" placeholder="Escribe el producto" aria-label="¿Qué vendiste?" autocomplete="off">
-        <div class="atajos" id="iniAtajos"></div>
-        <div class="portada-mas">
-          <button data-ac="ir" data-sec="vender">Ver todo el catálogo</button>
-          <button data-ac="ir" data-sec="cotizar">Cotizar un personalizado</button>
-          <button data-ac="ir" data-sec="gastos">Anotar un gasto</button>
+        <div class="pieza" id="iniPieza" aria-hidden="true"></div>
+        <div class="portada-tx">
+          <p id="iniSaludo"></p>
+          <h1 id="iniTitulo">¿Qué vendiste hoy?</h1>
+          <input type="search" id="iniBusca" placeholder="Escribe el producto" aria-label="¿Qué vendiste?" autocomplete="off">
+          <div class="atajos" id="iniAtajos"></div>
         </div>
       </div>
       <div id="iniPend"></div>
-      <div class="dos"><div class="hoja" id="iniHoy"></div><div class="hoja ini-mes" id="iniMes"></div></div>
+      <div class="tablero"><div class="hoja meta" id="iniMes"></div><div class="hoja" id="iniSemana"></div><div class="hoja" id="iniHoy"></div></div>
     </section>
 
     <!-- COTIZAR -->

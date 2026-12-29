@@ -72,6 +72,7 @@ function pintaGanancias() {
   const contra = enCurso ? `los mismos días de ${mesNombre(ant)}` : mesNombre(ant);
   const cambio = porCiento(r.vendido, a.vendido);
   const frase = ant < PRIMER_MES ? '' : cambio === null ? `No hay ventas en ${contra} para comparar.`
+    : enCurso && cambio < 0 ? `Estás a <b class="num">${pesos(Math.round(a.vendido - r.vendido))}</b> de alcanzar ${contra} (${pesos(a.vendido)}). Vas al ${100 + cambio}%.`
     : cambio === 0 ? `Vendiste lo mismo que en ${contra} (${pesos(a.vendido)}).`
     : `<span class="${cambio > 0 ? 'mejor' : 'peor'}">${cambio > 0 ? '▲' : '▼'} ${Math.abs(cambio)}% ${cambio > 0 ? 'más' : 'menos'}</span> que en ${contra} (${pesos(a.vendido)}).`;
   const deCada = r.vendido > 0 ? Math.round(r.gana / r.vendido * 100) : null;
@@ -83,8 +84,8 @@ function pintaGanancias() {
         <div class="fila"><span>Vendiste</span><b class="num">${pesos(r.vendido)}</b></div>
         <div class="fila"><span>Te costaron los productos</span><span class="num">−${pesos(r.costo)}</span></div>
         <div class="fila"><span>Gastos del mes</span><span class="num">−${pesos(r.gastos)}</span></div>
-        <div class="fila queda"><span>${r.gana < 0 ? 'Perdiste' : 'Ganaste'}</span><b class="num">${pesos(Math.abs(r.gana))}</b></div>
-        ${deCada === null ? '' : `<p class="nota">${deCada >= 0 ? `De cada $100 que vendiste, te quedaron ${pesos(deCada)} (${deCada}%).` : 'Este mes salió más dinero del que entró.'}</p>`}
+        <div class="fila queda"><span>${r.gana < 0 ? 'Por recuperar' : 'Ganaste'}</span><b class="num">${pesos(Math.abs(r.gana))}</b></div>
+        ${r.gana < 0 ? `<div class="avance" style="--c:var(--ganado)"><i style="width:${recuperado(r).por}%"></i></div><p class="nota" style="margin-top:10px">${enCurso ? 'Llevas recuperado' : 'Recuperaste'} el ${recuperado(r).por}% de lo que invertiste en productos y gastos.${enCurso ? ' Cada venta te acerca a tu ganancia.' : ''}</p>` : deCada === null ? '' : `<p class="nota">De cada $100 que vendiste, te quedaron ${pesos(deCada)} (${deCada}%).</p>`}
       </div>
       <div class="hoja datos">
         ${frase ? `<p>${frase}</p>` : ''}
@@ -121,10 +122,10 @@ function mesPorMes(sel) {
     <div class="graf" style="--cero:${cero}%">${d.map((x, i) => `<button data-ac="eligeMes" data-v="${x.m}" class="${x.m === sel ? 'on' : ''}${i < d.length - 6 ? ' viejo' : ''}" aria-label="${esc(lee(x).replace(/<[^>]+>/g, ''))}"><div class="barras"><i ${barra(x.vendido)}></i><i ${barra(x.gana)}></i></div><span>${mesNombre(x.m).slice(0, 3)}</span></button>`).join('')}</div>
     <div class="tabla sep"><table><thead><tr><th>Mes</th><th>Vendido</th><th>Cambio</th><th>Ganancia</th><th>Te quedó</th></tr></thead><tbody>${d.slice().reverse().map(x => {
       const p = porCiento(x.vendido, delMes(mesMas(x.m, -1)).vendido);
-      return `<tr class="${x.m === sel ? 'on' : ''}"><td>${bonito(mesNombre(x.m))} ${x.m.slice(0, 4)}</td><td>${pesos(x.vendido)}</td><td>${x.m === ult ? 'va en curso' : p === null ? '' : p === 0 ? 'igual' : `<span class="${p >= 0 ? 'mejor' : 'peor'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`}</td><td>${pesos(x.gana)}</td><td>${x.vendido ? Math.round(x.gana / x.vendido * 100) + '%' : ''}</td></tr>`;
+      return `<tr class="${x.m === sel ? 'on' : ''}"><td>${bonito(mesNombre(x.m))} ${x.m.slice(0, 4)}</td><td>${pesos(x.vendido)}</td><td>${x.m === ult ? 'va en curso' : p === null ? '' : p === 0 ? 'igual' : `<span class="${p >= 0 ? 'mejor' : 'peor'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`}</td><td>${pesos(x.gana)}</td><td>${x.gana < 0 ? 'por recuperar' : x.vendido ? Math.round(x.gana / x.vendido * 100) + '%' : ''}</td></tr>`;
     }).join('')}</tbody></table></div></div>`;
 }
-const lee = x => `${bonito(mesNombre(x.m))} ${x.m.slice(0, 4)}: vendiste <b class="num">${pesos(x.vendido)}</b> y ${x.gana < 0 ? 'perdiste' : 'ganaste'} <b class="num">${pesos(Math.abs(x.gana))}</b>`;
+const lee = x => `${bonito(mesNombre(x.m))} ${x.m.slice(0, 4)}: vendiste <b class="num">${pesos(x.vendido)}</b> y ${x.gana < 0 ? 'quedaron por recuperar' : 'ganaste'} <b class="num">${pesos(Math.abs(x.gana))}</b>`;
 AC.eligeMes = b => { E.mes = b.dataset.v; pinta(); };
 ['pointerover', 'focusin'].forEach(ev => $('ganCuerpo').addEventListener(ev, e => { const b = e.target.closest('.graf button'); if (b) $('ganLee').innerHTML = lee({ m: b.dataset.v, ...delMes(b.dataset.v) }); }));
 $('ganCuerpo').addEventListener('pointerout', e => { if (e.target.closest('.graf') && !e.relatedTarget?.closest?.('.graf') && $('ganLee')) $('ganLee').innerHTML = lee({ m: E.mes, ...delMes(E.mes) }); });
