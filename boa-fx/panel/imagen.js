@@ -139,7 +139,6 @@ function pie(x, alto) {
 }
 function marca(x, logo) {
   if (logo) x.drawImage(logo, IMG.m - 12, 44, 380, 380 * logo.height / logo.width);
-  x.fillStyle = IMG.marfil; x.font = cartel(38); derecha(x, 'ARTE PARA ARTISTAS', IMG.an - IMG.m, 92);
 }
 function fotoFondo(x, foto, dx, dy, ancho, fin) {
   if (!foto) return;
@@ -179,10 +178,14 @@ async function hojaCompra(v) {
   const cola = [...(v.descuento ? [{ nombre: 'Descuento', monto: -v.descuento, suave: true }] : []), ...(ab.length > 1 ? ab.map((a, n) => ({ nombre: `${nombreAbono(n, k.resta, ab.length)}, ${fechaLarga(a.fecha).replace(/ de \d+$/, '')}, ${(PAGOS[a.pago] || a.pago).toLowerCase()}`, monto: a.monto, suave: true })) : [])];
   const mide = f => { x0.font = letra(600, 40); const av = x0.measureText(pesos(f.monto)).width; x0.font = letra(500, 38); f.l = renglones(x0, f.nombre, util - (f.img ? 122 : 0) - av - 36).slice(0, 2); f.alto = Math.max(f.img ? 118 : 78, f.l.length * 46 + 30); return f; };
   let titulo = k.resta ? 'APARTADO' : 'GRACIAS', tam = cabe(x0, titulo, util + 6, 380), grande = true;
-  const info = [[fechaLarga(v.fecha), v.cliente].filter(Boolean).join('  ·  '), entregaDe(v) && [entregaDe(v), v.lugar].filter(Boolean).join(': ')].filter(Boolean);
-  x0.font = letra(400, 34); const inf = info.flatMap(t => renglones(x0, t, util));
-  const conPareja = ab.length > 0, abajo = 90 + 200 + 24 + (conPareja ? 188 : 0) + 26, corta = 480 + inf.length * 46 + 26;
-  let minimo = 430 + tam * .72 + inf.length * 46 + 90;
+  // Cuándo y dónde se entrega. Las ventas de antes no guardaban el día: en esas no se inventa nada.
+  const cuando = cuandoEntrega(v) || (v.entDia === '' ? 'Día por confirmar' : ''), donde = entregaDe(v) && [entregaDe(v), v.lugar].filter(Boolean).join(': '), info = [];
+  const pon = (t, font, h, color) => { x0.font = font; renglones(x0, t, util).forEach(l => info.push({ t: l, font, h, color })); };
+  if (donde) { pon(v.entrega === 'paqueteria' ? 'TU ENVÍO' : 'TU ENTREGA', cartel(46), 50, '#FF5B50'); if (cuando) pon(cuando, letra(600, 50), 58, '#fff'); pon(donde, letra(400, 36), 48, marfil); }
+  if (v.cliente) pon(`Para ${v.cliente}`, letra(400, 34), 46, gris);
+  const altoInf = info.reduce((n, l) => n + l.h, 0);
+  const conPareja = ab.length > 0, abajo = 90 + 200 + 24 + (conPareja ? 188 : 0) + 26, corta = 480 + altoInf + 26;
+  let minimo = 430 + tam * .72 + altoInf + 90;
   [...filas, ...cola].forEach(mide);
   const suma = () => [...filas, ...cola].reduce((s, f) => s + f.alto, 0);
   // Con muchos productos el título se hace de un solo renglón
@@ -195,7 +198,7 @@ async function hojaCompra(v) {
   const [foto, logo, ...minis] = await Promise.all([cargaImg('/panel/poster-compra.jpg'), cargaImg('/panel/logo-estudio.png'), ...filas.map(f => f.img ? cargaImg(f.img, true) : null)]);
   const arriba = Math.max(minimo, Math.min(minimo + (grande ? 200 : 120), TOPE - suma() - abajo));      // si hay lugar, que se le vea la cara
   const alto = Math.max(1350, Math.ceil(arriba + suma() + abajo)), [c, x] = hojaNueva(alto);
-  const yFr = alto - 90 - 212, yPar = yFr - 40 - 160, yFil = (conPareja ? yPar : yFr) - 34 - suma(), yInf = yFil - 34 - (inf.length - 1) * 46, yTit = yInf - (grande && !k.resta ? 142 : 66);
+  const yFr = alto - 90 - 212, yPar = yFr - 40 - 160, yFil = (conPareja ? yPar : yFr) - 34 - suma(), yInf = yFil - 24 - altoInf, yTit = yInf - (grande && !k.resta ? 106 : 34);
   const ancho = Math.min(1080, Math.max(900, yTit * 1.25)); fotoFondo(x, foto, an - ancho + 40, yTit > 620 ? 10 : -40, ancho, yTit + 70); fondoTextura(x, alto);
   marca(x, logo);
   titular(x, titulo, tam, yTit);
@@ -203,8 +206,8 @@ async function hojaCompra(v) {
     if (k.resta) etiqueta(x, 'TU PEDIDO ESTÁ', m, yTit - tam * .72 - 8, 78); else { x.font = cartel(78); etiqueta(x, 'POR TU COMPRA', an - m - x.measureText('POR TU COMPRA').width - 70, yTit + 52, 78); }
     if (yTit - tam * .72 > 465) sello(x, k.resta ? ['ANTICIPO', 'RECIBIDO'] : ['PAGADO'], k.resta ? 232 : 236, k.resta ? 372 : Math.min(400, yTit - tam * .72 - 118), k.resta ? 76 : 104);
   }
-  x.fillStyle = '#D9D2C7'; x.font = letra(400, 34); inf.forEach((t, i) => x.fillText(t, m, yInf + i * 46));
-  let y = yFil;
+  let y = yInf; info.forEach(l => { y += l.h; x.fillStyle = l.color; x.font = l.font; x.fillText(l.t, m, y - 11); });
+  y = yFil;
   [...filas, ...cola].forEach((f, n) => {
     const mini = minis[n], izq = mini ? 122 : 0;
     raya(x, y, n + 1);
@@ -227,11 +230,11 @@ async function hojaNormas() {
   const parr = aviso().replace(/[*_~]|\p{Extended_Pictographic}|\uFE0F/gu, '').split(/\n+/).map(t => t.trim()).filter(Boolean);
   if (!parr.length) return null;
   await todasLetras();
-  const [fx, logo] = await Promise.all([cargaImg('/panel/fx.png'), cargaImg('/panel/logo-estudio.png')]), { m, an, marfil } = IMG, util = an - m * 2, x0 = lapiz;
+  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-normas.jpg'), cargaImg('/panel/logo-estudio.png')]), { m, an, marfil } = IMG, util = an - m * 2, x0 = lapiz;
   const [grande, ...resto] = parr[0].split(/,\s*/), sub = bonito(resto.join(', ')), cierre = parr.length > 2 && /^gracias/i.test(parr[parr.length - 1]) ? parr.pop() : '';
   const tam = cabe(x0, grande.toUpperCase(), util + 6, 320);
   x0.font = letra(500, 40); const subs = sub ? renglones(x0, sub, util) : [];
-  let px = 40, bloques, alto, fin; const yTit = 300 + tam * .72;
+  let px = 40, bloques, alto, fin; const yTit = 470 + tam * .72;
   do {      // si el texto es largo, la letra baja un poco antes de crecer la hoja
     px--; x0.font = letra(400, px);
     bloques = parr.slice(1).map(t => ({ tema: (TEMAS.find(([re]) => re.test(t)) || [])[1], l: renglones(x0, t, util) }));
@@ -240,7 +243,12 @@ async function hojaNormas() {
   } while (alto > 1350 && px > 31);
   alto = Math.max(1350, Math.ceil(alto));
   const [c, x] = hojaNueva(alto), aire = Math.min(26, (alto - (fin + (cierre ? 130 : 0) + 90)) / Math.max(1, bloques.length));
-  if (fx) { x.globalAlpha = .42; x.drawImage(fx, 300, 40, 1000, 1000 * fx.height / fx.width); x.globalAlpha = 1; x.fillStyle = degradado(x, 160, 1000, [[0, 0], [1, 1]]); x.fillRect(0, 160, an, 841); x.fillStyle = '#000'; x.fillRect(0, 1000, an, TOPE); }
+  if (foto) {      // la cara sale de la sombra: oscura a la izquierda, donde va el logo, y hacia abajo, donde va el texto
+    const w = 1000, dx = 190, dy = -275, fin = yTit + 40; x.globalAlpha = .9; x.drawImage(foto, dx, dy, w, foto.height * w / foto.width); x.globalAlpha = 1;
+    const g = x.createLinearGradient(dx, 0, dx + 330, 0); [[0, 1], [.25, .85], [1, 0]].forEach(([p, a]) => g.addColorStop(p, `rgba(0,0,0,${a})`)); x.fillStyle = g; x.fillRect(dx - 2, 0, 334, fin);
+    x.fillStyle = degradado(x, 0, 240, [[0, .55], [1, 0]]); x.fillRect(0, 0, an, 240);
+    x.fillStyle = degradado(x, fin - 330, fin, [[0, 0], [.5, .55], [.85, .95], [1, 1]]); x.fillRect(0, fin - 330, an, 331); x.fillStyle = '#000'; x.fillRect(0, fin, an, alto);
+  }
   fondoTextura(x, alto);
   marca(x, logo);
   titular(x, grande.toUpperCase(), tam, yTit);
@@ -307,4 +315,5 @@ AC.imgCopia = async b => {
 };
 AC.imgBaja = () => lista.paginas.forEach((p, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(p.jpg); a.download = p.nombre + '.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, i * 500));
 AC.cotManda = () => muestraImagen(imagenCotizacion, `cotizacion-boafx-${hoy()}`, 'Cotización para tu cliente');
-AC.recibo = b => { const v = b.dataset.id ? E.ventas.find(x => x.id === b.dataset.id) : ultimaVenta; if (v) muestraImagen(() => imagenCompra(v), `compra-boafx-${v.fecha}`, 'Recibo para tu cliente'); };
+const mandaRecibo = v => muestraImagen(() => imagenCompra(v), `compra-boafx-${v.fecha}`, 'Recibo para tu cliente');
+AC.recibo = b => { const v = b.dataset.id ? E.ventas.find(x => x.id === b.dataset.id) : ultimaVenta; if (v) mandaRecibo(v); };

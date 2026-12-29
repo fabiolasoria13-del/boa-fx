@@ -37,6 +37,10 @@ const diaNombre = f => {
   const d = new Date(f + 'T12:00:00');
   return `${bonito(DIAS[d.getDay()])} ${d.getDate()} de ${MESES[d.getMonth()]}`;
 };
+// Cuándo se entrega, para el cliente: siempre con el día completo, nunca «Hoy»
+const horaBonita = h => { const [a, b] = h.split(':').map(Number); return `${a % 12 || 12}:${p2(b)} ${a < 12 ? 'am' : 'pm'}`; };
+const cuandoEntrega = v => { if (!v.entDia) return ''; const d = new Date(v.entDia + 'T12:00:00'); return `${bonito(DIAS[d.getDay()])} ${d.getDate()} de ${MESES[d.getMonth()]}${v.entHora ? ', ' + horaBonita(v.entHora) : ''}`; };
+const preguntaDia = k => k === 'paqueteria' ? '¿Qué día se envía?' : '¿Qué día se entrega?';
 const PRIMER_MES = `${new Date().getFullYear() - 1}-01`;   // se cargan este año y el anterior
 E.mes = mesDe(hoy());
 

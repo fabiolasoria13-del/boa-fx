@@ -85,11 +85,29 @@ AC.verVenta = b => {
     ${abonosDe(v).length ? dineroVenta(v) : `<div class="total"><span>Total</span><b>${pesos(c.total)}</b></div>`}
     ${c.resta ? `<button class="btn btn-rojo btn-grande" data-ac="cobra" data-id="${esc(v.id)}">Cobrar lo que falta</button>` : ''}
     <p>${c.faltan.length ? 'Falta poner el costo de algún producto para saber cuánto ganaste.' : c.resta ? `Cuando te pague completo, ganas <b class="num">${pesos(c.gana)}</b>.` : `Ganaste <b class="num">${pesos(c.gana)}</b> en esta venta.`}</p>
-    <p class="nota">${esc([!abonosDe(v).length && 'Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), entregaDe(v) && 'Entrega: ' + entregaDe(v) + (v.lugar ? ', ' + v.lugar : ''), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
+    <p class="nota">${esc([!abonosDe(v).length && 'Pagó con ' + (PAGOS[v.pago] || v.pago).toLowerCase(), entregaDe(v) && 'Entrega: ' + [entregaDe(v), v.lugar, cuandoEntrega(v)].filter(Boolean).join(', '), v.cliente && 'Cliente: ' + v.cliente, v.nota].filter(Boolean).join('. '))}</p>
     ${entregaDe(v) ? '' : `<p>¿Cómo se entregó?</p><div class="opciones">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="ponEntrega" data-id="${esc(v.id)}" data-v="${k}">${x[0]}</button>`).join('')}</div>`}
     <button class="btn" data-ac="recibo" data-id="${esc(v.id)}">Mandar recibo al cliente</button>
+    ${entregaDe(v) ? `<button class="btn" data-ac="diaEntrega" data-id="${esc(v.id)}">${v.entDia ? 'Cambiar día o lugar de entrega' : 'Poner día de entrega'}</button>` : ''}
     <div class="par"><button class="btn" data-ac="corrige" data-id="${esc(v.id)}">Corregir</button><button class="btn btn-peligro" data-ac="borraVenta" data-id="${esc(v.id)}">Borrar</button></div>
     <button class="btn" data-ac="cierra">Cerrar</button>`);
+};
+AC.diaEntrega = b => {
+  const v = E.ventas.find(x => x.id === b.dataset.id); if (!v) return;
+  const e = ENTREGAS[v.entrega];
+  ventana(`<form id="fEnt" class="dl"><h2>${e[0]}</h2><p>${esc([v.cliente, textoVenta(v)].filter(Boolean).join(': '))}</p>
+    <label>${preguntaDia(v.entrega)}<input type="date" id="feDia" value="${v.entDia || ''}" required></label>
+    <label>Hora (opcional)<input type="time" id="feHora" value="${v.entHora || ''}"></label>
+    <label>${e[1]} (opcional)<input id="feLugar" maxlength="100" placeholder="${e[2]}" value="${esc(v.lugar || '')}"></label>
+    <button class="btn btn-rojo btn-grande">Guardar y ver recibo</button><button type="button" class="btn" data-ac="cierra">Cancelar</button></form>`);
+  let guardando = false;
+  $('fEnt').onsubmit = async ev => {
+    ev.preventDefault(); if (guardando) return; guardando = true;
+    const d = { entDia: $('feDia').value, entHora: $('feHora').value, lugar: $('feLugar').value.trim() };
+    const bien = await guardar(db.collection('ventas').doc(v.id).set(d, { merge: true }));
+    guardando = false; if (!bien) return;
+    mandaRecibo({ ...v, ...d });
+  };
 };
 AC.corrige = async b => {
   const v = E.ventas.find(x => x.id === b.dataset.id); if (!v) return;
@@ -108,8 +126,8 @@ AC.borraVenta = async b => {
 AC.excel = () => {
   // El apóstrofo evita que Excel lea un texto como fórmula
   const celda = x => typeof x === 'number' ? x : `"${String(x ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
-  const filas = [['Fecha', 'Hora', 'Productos', 'Cliente', 'Pago', 'Entrega', 'Lugar o guía', 'Total', 'Pagado', 'Restante', 'Costo', 'Ganancia', 'Nota'],
-    ...delMes(E.mes).ventas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(v => { const c = cuentas(v); return [v.fecha, v.hora, textoVenta(v), v.cliente, PAGOS[v.pago] || v.pago, entregaDe(v), v.lugar || '', c.total, c.pagado, c.resta, c.faltan.length ? '' : c.costo, c.faltan.length ? '' : c.gana, v.nota]; })];
+  const filas = [['Fecha', 'Hora', 'Productos', 'Cliente', 'Pago', 'Entrega', 'Lugar o guía', 'Día de entrega', 'Hora de entrega', 'Total', 'Pagado', 'Restante', 'Costo', 'Ganancia', 'Nota'],
+    ...delMes(E.mes).ventas.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).map(v => { const c = cuentas(v); return [v.fecha, v.hora, textoVenta(v), v.cliente, PAGOS[v.pago] || v.pago, entregaDe(v), v.lugar || '', v.entDia || '', v.entHora || '', c.total, c.pagado, c.resta, c.faltan.length ? '' : c.costo, c.faltan.length ? '' : c.gana, v.nota]; })];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + filas.map(f => f.map(celda).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `ventas-boafx-${E.mes}.csv`; a.click();

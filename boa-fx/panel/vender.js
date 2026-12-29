@@ -1,5 +1,5 @@
 // VENDER: tocas los productos, revisas la venta y la registras.
-const ventaVacia = () => ({ id: null, items: [], extras: [], descuento: 0, plan: 'todo', por: 0, anticipo: 0, abonos: null, pago: '', entrega: '', lugar: '', fecha: '', cliente: '', nota: '' });
+const ventaVacia = () => ({ id: null, items: [], extras: [], descuento: 0, plan: 'todo', por: 0, anticipo: 0, abonos: null, pago: '', entrega: '', lugar: '', entDia: '', entHora: '', fecha: '', cliente: '', nota: '' });
 let V = ventaVacia();
 let venCat = '';
 let conCuanto = 0;
@@ -81,8 +81,10 @@ function pintaTicket() {
       <div class="campo"><span id="pagoTit">${V.plan === 'anticipo' ? '¿Cómo pagó el anticipo?' : '¿Cómo pagó?'}</span><div class="opciones">${Object.entries(PAGOS).map(([k, x]) => `<button data-ac="pago" data-v="${k}" class="${V.pago === k ? 'on' : ''}" aria-pressed="${V.pago === k}">${x}</button>`).join('')}</div></div>
       ${V.pago === 'efectivo' ? `<div class="campo"><label>¿Con cuánto pagó? (opcional)<span class="pesos"><input id="tkCon" inputmode="decimal" value="${conCuanto || ''}"></span></label><b id="tkCambio" class="num"></b></div>` : ''}
       <div class="campo"><span id="entTit">¿Cómo se entrega?</span><div class="opciones">${Object.entries(ENTREGAS).map(([k, x]) => `<button data-ac="entrega" data-v="${k}" class="${V.entrega === k ? 'on' : ''}" aria-pressed="${V.entrega === k}">${x[0]}</button>`).join('')}</div></div>
-      ${ENTREGAS[V.entrega] ? `<div class="campo"><label>${ENTREGAS[V.entrega][1]} (opcional)<input id="tkLugar" maxlength="100" placeholder="${ENTREGAS[V.entrega][2]}" value="${esc(V.lugar)}"></label></div>` : ''}
-      <div class="campo"><label>¿Qué día fue?<input type="date" id="tkFecha" max="${hoy()}" min="${PRIMER_MES}-01" value="${V.fecha || hoy()}"></label></div>
+      ${ENTREGAS[V.entrega] ? `<div class="campo"><label>${ENTREGAS[V.entrega][1]} (opcional)<input id="tkLugar" maxlength="100" placeholder="${ENTREGAS[V.entrega][2]}" value="${esc(V.lugar)}"></label></div>
+      <div class="campo"><span>${preguntaDia(V.entrega)}</span><div class="opciones">${[['Hoy', hoy()], ['Mañana', manana()]].map(([n, f]) => `<button data-ac="entDia" data-v="${f}" class="${V.entDia === f ? 'on' : ''}" aria-pressed="${V.entDia === f}">${n}</button>`).join('')}</div>
+        <div class="par"><label>Día<input type="date" id="tkEntDia" value="${V.entDia || ''}"></label><label>Hora (opcional)<input type="time" id="tkEntHora" value="${V.entHora || ''}"></label></div><p class="nota">Sale en el recibo de tu cliente.</p></div>` : ''}
+      <div class="campo"><label>¿Qué día fue la venta?<input type="date" id="tkFecha" max="${hoy()}" min="${PRIMER_MES}-01" value="${V.fecha || hoy()}"></label></div>
       <div class="campo"><label>Cliente (opcional)<input id="tkCliente" maxlength="80" value="${esc(V.cliente)}"></label></div>
       <div class="campo"><label>Nota (opcional)<input id="tkNota" maxlength="200" value="${esc(V.nota)}"></label></div>
     </div>
@@ -123,6 +125,8 @@ AC.menos = b => { const i = V.items[b.dataset.n]; if (i.cant > 1) i.cant--; else
 AC.quita = b => { V.items.splice(b.dataset.n, 1); cambioVenta(); };
 AC.quitaExtra = b => { V.extras.splice(b.dataset.n, 1); cambioVenta(); };
 AC.pago = b => { V.pago = b.dataset.v; if (V.pago !== 'efectivo') conCuanto = 0; cambioVenta(); };
+const manana = () => { const d = new Date(); d.setDate(d.getDate() + 1); return isoDe(d); };
+AC.entDia = b => { V.entDia = V.entDia === b.dataset.v ? '' : b.dataset.v; cambioVenta(); };
 AC.entrega = b => { if (V.entrega !== b.dataset.v) V.lugar = ''; V.entrega = b.dataset.v; cambioVenta(); };
 // Al escribir solo cambian los números: si se redibujara todo, se perdería el cursor
 $('ticket').addEventListener('input', e => {
@@ -132,6 +136,8 @@ $('ticket').addEventListener('input', e => {
   else if (x.id === 'tkAnt') { V.anticipo = num(x.value); V.por = 0; }
   else if (x.id === 'tkFecha') V.fecha = x.value === hoy() ? '' : x.value;
   else if (x.id === 'tkLugar') V.lugar = x.value;
+  else if (x.id === 'tkEntHora') V.entHora = x.value;
+  else if (x.id === 'tkEntDia') { V.entDia = x.value; $('ticket').querySelectorAll('[data-ac=entDia]').forEach(b => { b.classList.toggle('on', b.dataset.v === x.value); b.setAttribute('aria-pressed', b.dataset.v === x.value); }); }
   else if (x.id === 'tkCliente') V.cliente = x.value;
   else if (x.id === 'tkNota') V.nota = x.value;
   else return;
@@ -194,7 +200,7 @@ AC.registra = async b => {
     items: V.items.map(i => ({ pid: i.pid, nombre: i.nombre, cat: i.cat, precio: i.precio, cant: i.cant, costo: i.costo ?? E.costos[i.pid] ?? null, pintado: !!i.pintado })),
     extras: V.extras, descuento: V.descuento, total: c.total, pago: V.pago,
     // Si el anticipo cubrió todo, es una venta pagada
-    abonos: V.plan === 'anticipo' && (paga < c.total || luego) ? [{ monto: paga, pago: V.pago, fecha: abonosDe(V)[0]?.fecha || V.fecha || hoy() }, ...despues()] : null, entrega: V.entrega, lugar: (V.lugar || '').trim(),
+    abonos: V.plan === 'anticipo' && (paga < c.total || luego) ? [{ monto: paga, pago: V.pago, fecha: abonosDe(V)[0]?.fecha || V.fecha || hoy() }, ...despues()] : null, entrega: V.entrega, lugar: (V.lugar || '').trim(), entDia: V.entDia || '', entHora: (V.entDia && V.entHora) || '',
     cliente: V.cliente.trim(), nota: V.nota.trim(),
     creada: (antes && antes.creada) || ahora.toISOString(),
   };
