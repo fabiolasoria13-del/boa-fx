@@ -396,3 +396,6 @@ a.btn { color: inherit; }
 /* Los dos precios que ve el cliente, para cambiarlos a mano */
 .precios { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; align-items: end; } .precios label { font-size: 15px; } .precios input { font-weight: 600; font-size: 20px; }
 .precios + .nota .enlace { padding: 0; text-align: left; }
+
+/* Peso de la escultura y molde: aire entre cada pregunta */
+.afina[open] > * + * { margin-top: 16px; } .afina[open] > .medidas + .nota { margin-top: 8px; }

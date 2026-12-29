@@ -111,7 +111,7 @@ const NUMEROS = {
 // Lo que paga por cada material y lo que trae. Pesos de Smooth-On: kit de prueba 2 lb (907 g), Slacker 1 lb (454 g).
 const HORAS_VIEJAS = [[1.5, 2.5, 4], [3, 5, 8], [5, 8, 12], [10, 16, 26], [14, 22, 34]];   // supuestas; si quedaron guardadas sin cambiarlas, no cuentan
 const MATERIALES = { ucPrecio: 830, ucKilos: 22.5, msPrecio: 859.74, msGramos: 907, dsPrecio: 897.95, dsGramos: 907, slPrecio: 478, slGramos: 454,
-  slacker: 100, otros: 0, merma: 15 };   // slacker: partes por cada 100 de A + 100 de B; otros: encapsulado, pigmento, desmoldante
+  slacker: 100, otros: 0, merma: 15, plas: 100 };   // slacker: partes por cada 100 de A + 100 de B; otros: encapsulado, pigmento, desmoldante; plas: gramos de silicón que salen de 100 g de plastilina (cambia con la marca)
 const nums = () => {
   const c = E.calc || {}, k = {};
   ['hora', 'urgente', 'medida', 'pintado'].forEach(x => { k[x] = c[x] ?? NUMEROS[x]; });
@@ -127,32 +127,38 @@ const DENS = { ds: 1.07, ms: 1.18, uc: 1.842, agua: .38 };
 const MEDIDAS = [[5, 4, .8, .5, 2], [8, 6, 1.2, .6, 4], [16, 9, 1.2, .6, 5], [22, 16, 1.2, .6, 9], [38, 30, 1.2, .5, 8]];
 const FORMAS = { plana: ['Plana por atrás', 'Herida, cortada, escamas. Molde abierto, de una parte.'], forma: ['Lleva la forma de la cara', 'Nariz, frente, rostro. Molde de dos partes.'] };
 function medidasDe(c, normal) {
-  let [l, a, gp, gf, z] = MEDIDAS[c.t]; const m = normal ? {} : c.med || {}, rs = refsDe(c).map(fichaDe), v = veces(c), dec = n => Math.round(n * 10) / 10;
+  let [l, a, gp, gf, z] = MEDIDAS[c.t]; const rs = refsDe(c).map(fichaDe), v = veces(c), dec = n => Math.round(n * 10) / 10;
   if (rs.length) { l = dec(media(rs.map(x => x[0])) * v); a = dec(media(rs.map(x => x[1])) * v); z = dec(z * v); gp = dec(gp * Math.sqrt(v)); }
-  return { l: m.l || l, a: m.a || a, g: m.g || (c.forma === 'forma' ? gf : gp), z: m.z || z };
+  const m = { l, a, g: c.forma === 'forma' ? gf : gp, z }; if (normal) return m;
+  // Si ya la pesó, el molde crece o se encoge junto con la pieza
+  const e = Math.cbrt(silGramos(c) / silGramos(c, true)); return { l: m.l * e, a: m.a * e, g: m.g * e, z: m.z * e };
 }
 // Plana: media almendra, gruesa al centro y que muere en la orilla. Con forma: una piel de grosor parejo sobre una curva.
 const volPieza = (c, m) => c.forma === 'forma' ? m.l * m.a * .785 * 1.3 * m.g : m.l * m.a * m.g * .52;
-const silGramos = (c, normal) => volPieza(c, medidasDe(c, normal)) * DENS.ds;
+// Todo va por peso: manda el silicón que ya pesó; si no, la plastilina de la escultura; si no, lo típico de una pieza así
+const silGramos = (c, normal) => (!normal && (c.g || c.plas * nums().plas / 100)) || volPieza(c, medidasDe(c, true)) * DENS.ds;
 // Cuánto material lleva el molde. Incluye 10% de lo que se queda en el bote.
-function moldeDe(c, tipo, k) {
+function moldeDe(c, tipo, k, pesado) {
   const m = medidasDe(c), base = (borde) => (m.l + borde * 2) * (m.a + borde * 2);
   let uc = 0, ms = 0;     // cm³
   if (tipo === 'otro') return { tipo, uc: 0, ms: 0, costo: c.moldeOtro || 0 };
   if (c.forma === 'forma') {
-    uc = base(2.5) * .8 * (m.z + 5.5);                      // negativo de 2.5 cm más positivo con base de 3 cm
-    if (tipo === 'moldstar') { ms = base(1) * .785 * 1.3; uc -= ms; }   // capa de 1 cm adentro del Ultracal
+    if (tipo === 'moldstar') ms = base(1.2) * .8 * (m.z + 2.2) - volPieza(c, m);   // las dos partes de puro Mold Star
+    else uc = base(2.5) * .8 * (m.z + 5.5);                 // negativo de 2.5 cm más positivo con base de 3 cm
   } else if (tipo === 'moldstar') ms = base(1.2) * (m.g + 1) - volPieza(c, m);
   else uc = base(2.5) * (m.g + 2) - volPieza(c, m);
+  // Si ya pesó el molde, eso manda
+  if (pesado && c.mg) { if (ms) ms = c.mg / DENS.ms; else uc = c.mg / DENS.uc; }
   const polvo = uc * DENS.uc / (1 + DENS.agua) * 1.1, sil = ms * DENS.ms * 1.1;
   return { tipo, uc: polvo, ms: sil, costo: red(polvo * k.ucPrecio / (k.ucKilos * 1000) + sil * k.msPrecio / k.msGramos) };
 }
 function recomienda(c, k) {
-  if (c.ganchos) return ['moldstar', 'es flexible y sale aunque la pieza tenga partes que se atoran'];
+  if (c.ganchos) return moldeDe(c, 'moldstar', k).costo <= 1000 ? ['moldstar', 'es flexible y sale aunque la pieza tenga partes que se atoran']
+    : ['ultracal', 'a este tamaño el Mold Star sale carísimo. Hazlo en más partes para que no se atore'];
   if (c.forma === 'forma') return ['ultracal', 'aguanta la presión de las dos partes y cuesta mucho menos'];
   return moldeDe(c, 'moldstar', k).costo <= 250 ? ['moldstar', 'la pieza es chica: gastas poco y desmoldas fácil'] : ['ultracal', 'a este tamaño el Mold Star ya sale caro'];
 }
-const NOMBRE_MOLDE = c => ({ ultracal: c.forma === 'forma' ? 'Ultracal, dos partes' : 'Ultracal abierto', moldstar: c.forma === 'forma' ? 'Mold Star con concha de Ultracal' : 'Mold Star', otro: 'Otro material' });
+const NOMBRE_MOLDE = c => ({ ultracal: c.forma === 'forma' ? 'Ultracal, dos partes' : 'Ultracal abierto', moldstar: c.forma === 'forma' ? 'Mold Star, dos partes' : 'Mold Star', otro: 'Otro material' });
 const tipoMolde = (c, k) => c.molde || recomienda(c, k)[0];
 // Precio del gramo ya mezclado: A + B + Slacker
 const gramoMezcla = k => (200 * k.dsPrecio / k.dsGramos + k.slacker * k.slPrecio / k.slGramos) / (200 + k.slacker);
@@ -173,17 +179,16 @@ function precioPieza(t, d) {
   return BASE[t][d];
 }
 
-const cotVacia = () => ({ t: null, d: null, uso: '', refs: [], tam: 0, det: 0, manual: false, fijo: false, todas: false, forma: '', med: {}, ganchos: false, molde: '', moldeOtro: 0, tot: 5, g: 0, agua: 0, n: 1, que: '', pintado: false, medida: false, urgente: false, maq: false, ant: 0, p1: 0, p2: 0, firma: '' });
+const cotVacia = () => ({ t: null, d: null, uso: '', refs: [], tam: 0, det: 0, manual: false, fijo: false, todas: false, forma: '', ganchos: false, molde: '', moldeOtro: 0, tot: 5, g: 0, plas: 0, mg: 0, n: 1, que: '', pintado: false, medida: false, urgente: false, maq: false, ant: 0, p1: 0, p2: 0, firma: '' });
 const antCot = () => C.ant || anticipoNormal();
 let C = cotVacia();
 const maquillaje = () => E.productos.find(p => p.cat === 'Servicios' && /maquillaje/i.test(p.name) && p.price > 0);
 
 const redondo = n => Math.ceil(red(n) / 10) * 10;
 function calcula(c) {
-  const k = nums(), rs = refsDe(c), v2 = veces(c) ** 2, horas = Math.round((rs.length ? media(rs.map(p => { const x = claseDe(p.id); return k.horas[x[0]][x[1]]; })) * v2 ** APRENDE.horasArea * APRENDE.horasDetalle ** c.det : k.horas[c.t][c.d]) * 4) / 4 || .25, tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k), molde = elMolde.costo;
+  const k = nums(), rs = refsDe(c), v2 = veces(c) ** 2, horas = Math.round((rs.length ? media(rs.map(p => { const x = claseDe(p.id); return k.horas[x[0]][x[1]]; })) * v2 ** APRENDE.horasArea * APRENDE.horasDetalle ** c.det : k.horas[c.t][c.d]) * 4) / 4 || .25, tiempo = horas * k.hora, elMolde = moldeDe(c, tipoMolde(c, k), k, true), molde = elMolde.costo;
   const porGramo = gramoMezcla(k) * (1 + k.merma / 100), normal = silGramos(c, true);
-  // Si ya la pesó manda eso; si no, el agua que le cabe al molde; si no, las medidas
-  const gramos = Math.round(c.g || (c.agua ? c.agua * DENS.ds : silGramos(c))), silicon = red(gramos * porGramo + k.otros);
+  const gramos = Math.round(silGramos(c)), silicon = red(gramos * porGramo + k.otros);
   // Si lleva más silicón que una pieza normal de ese tamaño, se cobra la diferencia
   // Precio de una pieza así: el de las parecidas, ajustado por tamaño y detalle
   const parecido = rs.length ? Math.exp(media(rs.map(p => Math.log(p.price)))) * v2 ** APRENDE.area * APRENDE.detalle ** c.det : precioPieza(c.t, c.d);
@@ -244,16 +249,15 @@ function pintaCotizar() {
       ${marca('urgente', `Es urgente (+${k.urgente}%)`)}
       <div class="campo"><span>¿Cuánto pides de anticipo?</span><div class="opciones">${opcionesAnticipo().map(p => `<button data-ac="cotAnt" data-v="${p}" class="${antCot() === p ? 'on' : ''}" aria-pressed="${antCot() === p}">${p}%</button>`).join('')}</div></div>
     </div>
-    <details class="hoja lleva afina" ${C.afina ? 'open' : ''}><summary>Afinar medidas y molde (opcional)</summary>
-      <p class="nota">Para una estimación no hace falta. Úsalo si ya sabes las medidas o cuando el cliente diga que sí.</p>
+    <details class="hoja lleva afina" ${C.afina ? 'open' : ''}><summary>Peso de la escultura y molde (opcional)</summary>
+      <p class="nota">Para una estimación no hace falta. Úsalo cuando ya tengas la escultura, o si calculas cuánta plastilina le vas a poner.</p>
       ${C.manual ? '' : `<div class="campo" style="padding:0"><span>¿Cómo es por atrás?</span><div class="opciones">${Object.entries(FORMAS).map(([v, [n]]) => `<button data-ac="cotForma" data-v="${v}" class="${C.forma === v ? 'on' : ''}" aria-pressed="${C.forma === v}">${n}</button>`).join('')}</div></div>`}
-      <div class="medidas">${[['l', 'Largo'], ['a', 'Ancho'], ['g', C.forma === 'forma' ? 'Grosor promedio' : 'Grosor al centro'], ...(C.forma === 'forma' ? [['z', 'Cuánto sobresale']] : [])].map(([x, n]) => `<label>${n} (cm)<input data-med="${x}" inputmode="decimal" placeholder="${medidasDe(C, true)[x]}" value="${C.med[x] || ''}"></label>`).join('')}</div>
+      <div class="medidas"><label>Plastilina de la escultura (gramos)<input id="cotPlas" inputmode="decimal" value="${C.plas || ''}"></label><label>Silicón de la pieza (gramos), si ya hiciste una<input id="cotG" inputmode="decimal" value="${C.g || ''}"></label></div>
+      <p class="nota" id="cotPeso"></p>
       ${marca('ganchos', 'Tiene partes donde un molde duro se atoraría')}
       <div id="cotMolde" class="moldes"></div>
       ${C.molde === 'otro' ? `<label>¿Cuánto te cuesta ese molde?<span class="pesos"><input id="cotOtro" inputmode="decimal" value="${C.moldeOtro || ''}"></span></label>` : ''}
-      <b>Si ya tienes el molde</b>
-      <div class="medidas"><label>Gramos de agua que le caben<input id="cotAgua" inputmode="decimal" value="${C.agua || ''}"></label><label>O gramos de silicón, si ya hiciste una<input id="cotG" inputmode="decimal" value="${C.g || ''}"></label></div>
-      <p class="nota">Pesa el molde vacío y luego lleno de agua: la diferencia es lo que le cabe. Si es de Ultracal, séllalo antes para que no absorba.</p>
+      ${C.molde === 'otro' ? '' : `<div class="medidas"><label>Peso del molde (gramos), si ya lo hiciste<input id="cotMg" inputmode="decimal" value="${C.mg || ''}"></label></div>`}
       ${marca('fijo', 'Ya es el precio final, no una estimación')}
     </details>`}`;
   $('cotPasos').querySelector('.afina')?.addEventListener('toggle', e => { C.afina = e.target.open; });
@@ -267,25 +271,27 @@ function pintaRefs() {
     <div class="tk-mas" style="border:0">${ver < l.length ? `<button class="enlace" data-ac="cotTodas">Ver todas (${l.length})</button>` : ''}<button class="enlace" data-ac="cotModo">No se parece a ninguna</button></div>`;
 }
 AC.cotTodas = () => { C.todas = true; pintaRefs(); };
-AC.cotModo = () => { C = { ...C, manual: !C.manual, refs: [], tam: 0, det: 0, t: null, d: null, forma: '', med: {}, molde: '', g: 0, agua: 0 }; pintaCotizar(); };
+AC.cotModo = () => { C = { ...C, manual: !C.manual, refs: [], tam: 0, det: 0, t: null, d: null, forma: '', molde: '', mg: 0 }; pintaCotizar(); };
 AC.cotRef = b => {
   const id = b.dataset.v;
   if (C.refs.includes(id)) C.refs = C.refs.filter(x => x !== id);
   else if (C.refs.length === 3) { brindis('Ya elegiste 3. Quita una para cambiarla.', true); return; }
   else C.refs = [...C.refs, id];
   const rs = refsDe(C), cl = rs.map(p => claseDe(p.id));
-  C.med = {}; C.g = 0; C.agua = 0; C.molde = '';
+  C.molde = ''; C.mg = 0;
   if (rs.length) { C.t = Math.round(media(cl.map(x => x[0]))); C.d = Math.round(media(cl.map(x => x[1]))); C.forma = rs.filter(p => fichaDe(p)[2] === 'f').length * 2 >= rs.length ? 'forma' : 'plana'; }
   else { C.t = null; C.d = null; C.forma = ''; }
   pintaCotizar();
 };
-AC.cotTam = b => { C.tam = +b.dataset.v; C.med = {}; pintaCotizar(); };
+AC.cotTam = b => { C.tam = +b.dataset.v; pintaCotizar(); };
 AC.cotDet = b => { C.det = +b.dataset.v; pintaCotizar(); };
 const listaCot = () => C.t !== null && C.d !== null && !!C.forma && !!C.uso;
 function pintaMolde() {
   if (!$('cotMolde')) return;
+  const sil = Math.round(silGramos(C));
+  $('cotPeso').textContent = C.g ? `Uso los ${peso(C.g)} de silicón que pesaste.` : C.plas ? `Con ${peso(C.plas)} de plastilina salen unos ${peso(sil)} de silicón por pieza.` : `Si lo dejas vacío, calculo unos ${peso(sil)} de silicón, lo típico de una pieza así.`;
   const k = nums(), rec = recomienda(C, k), tipo = tipoMolde(C, k), nom = NOMBRE_MOLDE(C);
-  $('cotMolde').innerHTML = `<b>¿De qué lo haces?</b><div class="cartas tres">${['ultracal', 'moldstar', 'otro'].map(t => { const m = moldeDe(C, t, k); return `<button class="carta${tipo === t ? ' on' : ''}" data-ac="cotMol" data-v="${t}" aria-pressed="${tipo === t}"><span><b>${nom[t]}</b><small>${t === 'otro' ? 'Tú pones el costo' : [m.uc && peso(m.uc) + ' de Ultracal', m.ms && peso(m.ms) + ' de Mold Star'].filter(Boolean).join(' y ')}</small>${t === 'otro' ? '' : `<b class="num">${pesos(Math.round(m.costo))}</b>`}${t === rec[0] ? '<em>Te recomiendo este</em>' : ''}</span></button>`; }).join('')}</div>
+  $('cotMolde').innerHTML = `<b>¿De qué lo haces?</b><div class="cartas tres">${['ultracal', 'moldstar', 'otro'].map(t => { const m = moldeDe(C, t, k, tipo === t); return `<button class="carta${tipo === t ? ' on' : ''}" data-ac="cotMol" data-v="${t}" aria-pressed="${tipo === t}"><span><b>${nom[t]}</b><small>${t === 'otro' ? 'Tú pones el costo' : [m.uc && peso(m.uc) + ' de Ultracal', m.ms && peso(m.ms) + ' de Mold Star'].filter(Boolean).join(' y ')}</small>${t === 'otro' ? '' : `<b class="num">${pesos(Math.round(m.costo))}</b>`}${t === rec[0] ? '<em>Te recomiendo este</em>' : ''}</span></button>`; }).join('')}</div>
     <p class="nota">Te recomiendo ${nom[rec[0]]}: ${rec[1]}.${tipo === 'moldstar' ? ' Dragon Skin se pega al Mold Star si no le pones desmoldante.' : ''}</p>`;
 }
 // El pedido: la primera pieza a su precio y las demás al de «a partir de la segunda». Ella puede cambiar los dos (p1 y p2).
@@ -298,7 +304,7 @@ function cotiza(c) {
     margen: c.p1 ? 0 : b.margen, bajo: b.bajo + resto, alto: b.alto + resto, ventas: falta > 0 && deja > 0 ? Math.ceil(falta / deja) : 0 };
 }
 // Si cambia la pieza, los precios que ella escribió ya no aplican
-const firmaCot = () => JSON.stringify([C.refs, C.tam, C.det, C.t, C.d, C.uso, C.forma, C.med, C.ganchos, C.molde, C.moldeOtro, C.g, C.agua, C.pintado, C.medida, C.urgente, C.maq, C.fijo]);
+const firmaCot = () => JSON.stringify([C.refs, C.tam, C.det, C.t, C.d, C.uso, C.forma, C.ganchos, C.molde, C.moldeOtro, C.g, C.plas, C.mg, C.pintado, C.medida, C.urgente, C.maq, C.fijo]);
 // Lo que cobra, gasta y le queda: en este pedido y en cada pieza que haga después con el mismo molde
 function tablaCuentas(r) {
   const k = nums(), R = Math.round, molde = R(r.molde), sil = R(r.silicon - k.otros), silN = R((r.silicon - k.otros) * C.n), otros = R(k.otros), otrosN = R(k.otros * C.n);
@@ -361,13 +367,13 @@ $('cotRes').addEventListener('input', e => {
   C[k] = num(e.target.value); C.firma = firmaCot(); pintaPrecio(true);
 });
 AC.cotAuto = () => { C.p1 = C.p2 = 0; pintaPrecio(); };
-AC.cotForma = b => { C.forma = b.dataset.v; C.molde = ''; delete C.med.g; pintaCotizar(); };
-AC.cotMol = b => { C.molde = b.dataset.v; pintaCotizar(); };
+AC.cotForma = b => { C.forma = b.dataset.v; C.molde = ''; C.mg = 0; pintaCotizar(); };
+AC.cotMol = b => { if (b.dataset.v !== tipoMolde(C, nums())) C.mg = 0; C.molde = b.dataset.v; pintaCotizar(); };
 AC.cotUso = b => { C.uso = b.dataset.v; pintaCotizar(); };
 AC.cotAnt = b => { C.ant = +b.dataset.v; pintaCotizar(); };
 AC.cotTot = b => { C.tot = +b.dataset.v; pintaCotizar(); };
 AC.cotCatalogo = () => { const r = cotiza({ ...C, pintado: false }); editor({ cat: 'Prostéticos', name: C.que.trim(), price: r.otra, costo: Math.round(r.silicon), clase: claseFinal() }); };
-AC.cotT = b => { C.t = +b.dataset.v; C.g = 0; C.agua = 0; C.med = {}; C.molde = ''; pintaCotizar(); };
+AC.cotT = b => { C.t = +b.dataset.v; C.molde = ''; C.mg = 0; pintaCotizar(); };
 AC.cotD = b => { C.d = +b.dataset.v; pintaCotizar(); };
 AC.cotN = b => { C.n = Math.min(99, Math.max(1, C.n + +b.dataset.v)); pintaCotizar(); };
 AC.cotVer = () => $('cotRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -378,13 +384,13 @@ $('cotPasos').addEventListener('change', e => { const k = e.target.dataset.cot; 
 $('cotPasos').addEventListener('input', e => {
   const x = e.target, n = num(x.value);
   if (x.id === 'cotQue') { C.que = x.value; C.todas = false; pintaRefs(); return; }
-  if (x.dataset.med) C.med[x.dataset.med] = n; else if (x.id === 'cotG') C.g = n; else if (x.id === 'cotAgua') C.agua = n; else if (x.id === 'cotOtro') C.moldeOtro = n; else return;
+  if (x.id === 'cotPlas') C.plas = n; else if (x.id === 'cotG') C.g = n; else if (x.id === 'cotMg') C.mg = n; else if (x.id === 'cotOtro') C.moldeOtro = n; else return;
   pintaPrecio();
 });
 
 // Cómo queda clasificada la nueva, ya con los cambios de tamaño y detalle
 const claseFinal = () => { const m = medidasDe(C), area = m.l * m.a, t = C.refs.length ? MEDIDAS.map((x, i) => [Math.abs(Math.log(area / (x[0] * x[1]))), i]).sort((a, b) => a[0] - b[0])[0][1] : C.t; return [t, Math.min(2, Math.max(0, C.d + C.det))]; };
-const cotTexto = () => [C.que.trim(), C.refs.length ? 'parecida a ' + refsDe(C).map(p => bonito(p.name)).join(' y ') + (C.tam ? ', ' + TAMS.find(x => x[0] === C.tam)[1].toLowerCase() : '') + (C.det ? ', ' + DETS.find(x => x[0] === C.det)[1].toLowerCase() : '') : `${TAMANOS[C.t][0].toLowerCase()}, ${NIVELES[C.d][0].toLowerCase()}`, `${medidasDe(C).l} × ${medidasDe(C).a} cm`, 'molde: ' + NOMBRE_MOLDE(C)[tipoMolde(C, nums())], cuantos(C.n, 'pieza', 'piezas'), C.pintado && 'pre-pigmentado', C.medida && 'a la medida', C.maq && 'con maquillaje y aplicación', C.urgente && 'urgente'].filter(Boolean).join(', ');
+const cotTexto = () => [C.que.trim(), C.refs.length ? 'parecida a ' + refsDe(C).map(p => bonito(p.name)).join(' y ') + (C.tam ? ', ' + TAMS.find(x => x[0] === C.tam)[1].toLowerCase() : '') + (C.det ? ', ' + DETS.find(x => x[0] === C.det)[1].toLowerCase() : '') : `${TAMANOS[C.t][0].toLowerCase()}, ${NIVELES[C.d][0].toLowerCase()}`, C.g ? `silicón: ${peso(C.g)} por pieza` : C.plas && `plastilina: ${peso(C.plas)}`, 'molde: ' + NOMBRE_MOLDE(C)[tipoMolde(C, nums())], cuantos(C.n, 'pieza', 'piezas'), C.pintado && 'pre-pigmentado', C.medida && 'a la medida', C.maq && 'con maquillaje y aplicación', C.urgente && 'urgente'].filter(Boolean).join(', ');
 AC.cotVende = () => {
   const r = cotiza(C), p = E.productos.find(x => /personalizado/i.test(x.name));
   V.items.push({ pid: p ? p.id : 'personalizado', nombre: 'PROSTÉTICO PERSONALIZADO', cat: 'Servicios', precio: r.total, cant: 1, costo: r.material, pintado: false });
@@ -405,7 +411,8 @@ AC.cotNumeros = () => {
     <table class="tnums"><thead><tr><th></th>${NIVELES.map(x => `<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${TAMANOS.map((x, i) => `<tr><td>${x[0]}</td>${k.horas[i].map((h, j) => `<td>${caja(`knH${i}${j}`, h, `Horas, ${x[0]}, ${NIVELES[j][0]}`)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <h2>Lo que pagas por tus materiales</h2>
     <table class="tnums"><thead><tr><th></th><th>Precio ($)</th><th>Trae</th></tr></thead><tbody>${[['Ultracal (kg)', 'ucPrecio', 'ucKilos'], ['Mold Star (g)', 'msPrecio', 'msGramos'], ['Dragon Skin (g)', 'dsPrecio', 'dsGramos'], ['Slacker (g)', 'slPrecio', 'slGramos']].map(([n, p, t]) => `<tr><td>${n}</td><td>${caja('km_' + p, k[p], 'Precio, ' + n)}</td><td>${caja('km_' + t, k[t], 'Trae, ' + n)}</td></tr>`).join('')}</tbody></table>
-    <label>Slacker por cada 100 de A y 100 de B${caja('km_slacker', k.slacker, 'Slacker')}</label>
+    <div class="par"><label>Slacker por cada 100 de A y 100 de B${caja('km_slacker', k.slacker, 'Slacker')}</label><label>Silicón que sale de 100 g de plastilina (g)${caja('km_plas', k.plas, 'Silicón por plastilina')}</label></div>
+    <p class="nota">Para saberlo exacto: pesa una escultura y luego la pieza de silicón. Divide silicón entre plastilina y multiplica por 100.</p>
     <div class="par"><label>Otros por pieza<span class="pesos">${caja('km_otros', k.otros, 'Encapsulado, pigmento y desmoldante')}</span></label><label>Silicón que se desperdicia (%)${caja('km_merma', k.merma, 'Desperdicio')}</label></div>
     <p class="nota">Otros: encapsulado, pigmento y desmoldante de una pieza.</p>
     <button class="btn btn-rojo btn-grande">Guardar</button><button type="button" class="btn" data-ac="cierra">Cancelar</button></form>`);
@@ -413,7 +420,7 @@ AC.cotNumeros = () => {
     e.preventDefault();
     const d = { anticipo: Math.min(99, Math.max(1, Math.round(num($('knAnt').value)) || 50)), hora: num($('knHora').value), urgente: num($('knUrg').value), medida: num($('knMed').value), pintado: num($('knPin').value) };
     Object.keys(MATERIALES).forEach(x => { d['mat_' + x] = num($('km_' + x).value); });
-    if (!d.hora || ['ucKilos', 'msGramos', 'dsGramos', 'slGramos'].some(x => !d['mat_' + x])) { brindis('Falta cuánto vale tu hora o cuánto trae algún material.', true); return; }
+    if (!d.hora || ['ucKilos', 'msGramos', 'dsGramos', 'slGramos', 'plas'].some(x => !d['mat_' + x])) { brindis('Falta cuánto vale tu hora o cuánto trae algún material.', true); return; }
     // Firestore no acepta listas dentro de listas: una por tamaño (horas0, horas1…)
     TAMANOS.forEach((_, i) => { d['horas' + i] = [0, 1, 2].map(j => num($(`knH${i}${j}`).value)); });
     if (await guardar(db.collection('negocio').doc('calculadora').set(d, { merge: true }))) { $('dlg').close(); brindis('Números guardados'); }
