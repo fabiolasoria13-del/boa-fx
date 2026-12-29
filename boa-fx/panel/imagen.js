@@ -63,7 +63,7 @@ function fondoTextura(x, alto) {
 function gastado(x, y0, y1, fuerza, pinta) {
   y0 = Math.floor(y0); const c = document.createElement('canvas'); c.width = IMG.an * DOBLE; c.height = Math.ceil(y1 - y0) * DOBLE;
   const l = c.getContext('2d'); l.scale(DOBLE, DOBLE); l.translate(0, -y0); l.save(); pinta(l); l.restore();
-  if (textura) { l.globalCompositeOperation = 'destination-out'; l.globalAlpha = fuerza; const t = textura.mordida, k = IMG.an / t.height * 1.02; l.save(); l.translate(IMG.an, y0 - 40); l.rotate(Math.PI / 2); for (let i = 0; i < (y1 - y0 + 40) / (t.width * k); i++) l.drawImage(t, i * t.width * k, 0, t.width * k, t.height * k); l.restore(); }
+  if (textura && !x.limpia) { l.globalCompositeOperation = 'destination-out'; l.globalAlpha = fuerza; const t = textura.mordida, k = IMG.an / t.height * 1.02; l.save(); l.translate(IMG.an, y0 - 40); l.rotate(Math.PI / 2); for (let i = 0; i < (y1 - y0 + 40) / (t.width * k); i++) l.drawImage(t, i * t.width * k, 0, t.width * k, t.height * k); l.restore(); }
   x.drawImage(c, 0, y0, IMG.an, c.height / DOBLE);
 }
 // Título de cartel, inclinado y gastado
@@ -148,23 +148,32 @@ function fotoFondo(x, foto, dx, dy, ancho, fin) {
   x.fillStyle = degradado(x, fin - 520, fin, [[0, 0], [.45, .5], [.8, .92], [1, 1]]); x.fillRect(0, fin - 520, an, 521);
   x.fillStyle = negro; x.fillRect(0, fin, an, TOPE);
 }
+// La cara sale de la sombra: oscura a la izquierda, donde va el logo, y hacia abajo, donde va el texto
+function caraSombra(x, foto, w, dx, dy, fin) {
+  if (!foto) return;
+  const { an } = IMG; x.globalAlpha = .9; x.drawImage(foto, dx, dy, w, foto.height * w / foto.width); x.globalAlpha = 1;
+  const g = x.createLinearGradient(dx, 0, dx + 330, 0); [[0, 1], [.25, .85], [1, 0]].forEach(([p, a]) => g.addColorStop(p, `rgba(0,0,0,${a})`)); x.fillStyle = g; x.fillRect(dx - 2, 0, 334, fin);
+  x.fillStyle = degradado(x, 0, 240, [[0, .55], [1, 0]]); x.fillRect(0, 0, an, 240);
+  x.fillStyle = degradado(x, fin - 330, fin, [[0, 0], [.5, .55], [.85, .95], [1, 1]]); x.fillRect(0, fin - 330, an, 331); x.fillStyle = '#000'; x.fillRect(0, fin, an, TOPE);
+}
 const todasLetras = () => Promise.all([letras(), cargaTextura()]);
 
 async function hojaCotizacion() {
   await todasLetras();
-  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-cotizacion.jpg'), cargaImg('/panel/logo-estudio.png')]);
+  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-terrifier.jpg'), cargaImg('/panel/logo-estudio.png')]);
   const r = cotiza(C), { m, an, marfil, gris } = IMG, util = an - m * 2, alto = 1350, [c, x] = hojaNueva(alto), ant = parteDe(r.total, antCot());
   x.font = letra(600, 56); const que = renglones(x, C.que.trim() || 'Prostético personalizado', util);
   const datos = [cuantos(C.n, 'pieza', 'piezas'), C.med.l && C.med.a && `${C.med.l} × ${C.med.a} cm`, C.pintado && 'pintura', C.medida && 'molde a tu medida', C.maq && 'maquillaje y aplicación', C.urgente && 'entrega urgente'].filter(Boolean).join('  ·  ');
   x.font = letra(400, 34); const dat = renglones(x, datos, util);
   // De abajo hacia arriba: lo que lleve más texto sube sobre la foto
   const yPar = alto - 280, yFr = yPar - 236, yDat = yFr - 44 - (dat.length - 1) * 44, yQue = yDat - 58 - (que.length - 1) * 62, tam = cabe(x, 'COTIZACIÓN', util + 8, 420), yTit = yQue - 74;
-  fotoFondo(x, foto, 0, -70, an, yTit + 90); fondoTextura(x, alto);
+  x.limpia = true;      // la cotización va sin textura
+  caraSombra(x, foto, 860, 220, Math.min(-235, yTit - 880), yTit + 60);
   marca(x, logo);
   titular(x, 'COTIZACIÓN', tam, yTit);
   x.fillStyle = '#fff'; x.font = letra(600, 56); que.forEach((t, i) => x.fillText(t, m, yQue + i * 62));
   x.fillStyle = gris; x.font = letra(400, 34); dat.forEach((t, i) => x.fillText(t, m, yDat + i * 44));
-  franja(x, yFr, 200, { et: C.fijo ? 'TOTAL' : 'TOTAL ESTIMADO', sub: C.fijo ? fechaLarga(hoy()) : 'Se confirma antes de empezar', valor: pesos(r.total) });
+  franja(x, yFr, 200, { et: C.fijo ? 'TOTAL' : 'TOTAL ESTIMADO', sub: C.fijo ? fechaLarga(hoy()) : '', valor: pesos(r.total) });
   pareja(x, yPar, [{ et: 'Anticipo para apartar', valor: pesos(ant), sub: `${antCot()}% del total` }, { et: 'Restante', valor: pesos(r.total - ant), sub: 'Se paga al entregar' }]);
   pie(x, alto);
   return c;
@@ -230,7 +239,7 @@ async function hojaNormas() {
   const parr = aviso().replace(/[*_~]|\p{Extended_Pictographic}|\uFE0F/gu, '').split(/\n+/).map(t => t.trim()).filter(Boolean);
   if (!parr.length) return null;
   await todasLetras();
-  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-normas.jpg'), cargaImg('/panel/logo-estudio.png')]), { m, an, marfil } = IMG, util = an - m * 2, x0 = lapiz;
+  const [foto, logo] = await Promise.all([cargaImg('/panel/poster-terrifier.jpg'), cargaImg('/panel/logo-estudio.png')]), { m, an, marfil } = IMG, util = an - m * 2, x0 = lapiz;
   const [grande, ...resto] = parr[0].split(/,\s*/), sub = bonito(resto.join(', ')), cierre = parr.length > 2 && /^gracias/i.test(parr[parr.length - 1]) ? parr.pop() : '';
   const tam = cabe(x0, grande.toUpperCase(), util + 6, 320);
   x0.font = letra(500, 40); const subs = sub ? renglones(x0, sub, util) : [];
@@ -243,12 +252,7 @@ async function hojaNormas() {
   } while (alto > 1350 && px > 31);
   alto = Math.max(1350, Math.ceil(alto));
   const [c, x] = hojaNueva(alto), aire = Math.min(26, (alto - (fin + (cierre ? 130 : 0) + 90)) / Math.max(1, bloques.length));
-  if (foto) {      // la cara sale de la sombra: oscura a la izquierda, donde va el logo, y hacia abajo, donde va el texto
-    const w = 1000, dx = 190, dy = -275, fin = yTit + 40; x.globalAlpha = .9; x.drawImage(foto, dx, dy, w, foto.height * w / foto.width); x.globalAlpha = 1;
-    const g = x.createLinearGradient(dx, 0, dx + 330, 0); [[0, 1], [.25, .85], [1, 0]].forEach(([p, a]) => g.addColorStop(p, `rgba(0,0,0,${a})`)); x.fillStyle = g; x.fillRect(dx - 2, 0, 334, fin);
-    x.fillStyle = degradado(x, 0, 240, [[0, .55], [1, 0]]); x.fillRect(0, 0, an, 240);
-    x.fillStyle = degradado(x, fin - 330, fin, [[0, 0], [.5, .55], [.85, .95], [1, 1]]); x.fillRect(0, fin - 330, an, 331); x.fillStyle = '#000'; x.fillRect(0, fin, an, alto);
-  }
+  caraSombra(x, foto, 1000, 190, -275, yTit + 40);
   fondoTextura(x, alto);
   marca(x, logo);
   titular(x, grande.toUpperCase(), tam, yTit);
