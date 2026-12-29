@@ -115,7 +115,7 @@ async function dibuja(d) {
 function imagenCotizacion() {
   const r = cotiza(C), incluye = [C.pintado && 'Pintura', C.medida && 'Molde a tu medida', C.maq && 'Maquillaje y aplicación'].filter(Boolean);
   return dibuja({ fondo: '/panel/fondo-cotizacion.jpg', titulo: 'COTIZACIÓN', fecha: fechaLarga(hoy()), texto: C.que.trim() || 'Prostético personalizado',
-    filas: [{ nombre: 'Tamaño', valor: TAMANOS[C.t][0] }, { nombre: 'Acabado', valor: NIVELES[C.d][0] }, { nombre: 'Piezas', valor: String(C.n) },
+    filas: [{ nombre: 'Tamaño', valor: C.med.l && C.med.a ? `${C.med.l} × ${C.med.a} cm` : TAMANOS[C.t][0] }, { nombre: 'Acabado', valor: NIVELES[C.d][0] }, { nombre: 'Piezas', valor: String(C.n) },
       ...incluye.map((t, i) => ({ nombre: i ? '' : 'Incluye', valor: t })), ...(C.urgente ? [{ nombre: 'Entrega', valor: 'Urgente' }] : [])].map(f => ({ ...f, suave: true })),
     dinero: [{ et: 'TOTAL', valor: pesos(r.total), fuerte: 'rojo' },
       { et: 'ANTICIPO', sub: `Para apartar tu pedido (${antCot()}%)`, valor: pesos(parteDe(r.total, antCot())) },

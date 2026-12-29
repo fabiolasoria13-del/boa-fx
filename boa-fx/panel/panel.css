@@ -350,3 +350,11 @@ a.btn { display: grid; place-items: center; text-decoration: none; }
 .cobrar { margin-bottom: 22px; border-color: var(--rojo); } .cobrar > .fila > b { font-size: 30px; }
 .cobrar .reng { padding: 12px 0; } .cobrar .reng-tx { text-align: left; } .cobrar .btn { flex: none; }
 @media (max-width: 620px) { .cobrar .reng { flex-wrap: wrap; } .cobrar .reng-tx { flex: 1 1 100%; } .cobrar .btn { width: 100%; } }
+
+/* Medidas, moldes y receta en Cotizar */
+.medidas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.moldes { display: grid; gap: 10px; } .moldes .cartas { margin: 0; } .moldes .carta .num { font-size: 22px; margin-top: 6px; }
+.moldes em { display: block; font-style: normal; font-size: 14px; font-weight: 600; color: var(--verde); margin-top: 4px; }
+.lleva summary { cursor: pointer; padding: 8px 0; font-weight: 500; } .lleva details .nota { margin-top: 10px; }
+.moldes .carta { background: var(--fondo); }
+@media (max-width: 620px) { .moldes .cartas.tres { grid-template-columns: 1fr; } .medidas { grid-template-columns: 1fr 1fr; } }
